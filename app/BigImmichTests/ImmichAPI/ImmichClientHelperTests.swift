@@ -20,7 +20,7 @@ struct AssetTypeTests {
 }
 
 struct JoinAlbumsTests {
-    private func summary(id: String, startDate: String, assetCount: Int? = 1) -> AlbumSummary {
+    private func summary(id: String, startDate: String?, assetCount: Int? = 1) -> AlbumSummary {
         AlbumSummary(
             id: AlbumID(rawValue: id),
             albumName: AlbumName(rawValue: id),
@@ -55,5 +55,27 @@ struct JoinAlbumsTests {
             summary(id: "unknown", startDate: "2025-03-01", assetCount: nil)
         ]
         #expect(joinAlbums(order: .fromOldest, albumLists: [albums]).map(\.id.string) == ["full", "unknown"])
+    }
+
+    @Test func keepsTheFirstListsCopyOfADuplicate() {
+        let own = [summary(id: "a", startDate: "2025-01-01", assetCount: 3)]
+        let shared = [summary(id: "a", startDate: "2025-01-01", assetCount: 9)]
+
+        #expect(joinAlbums(order: .fromNewest, albumLists: [own, shared]).map(\.assetCount) == [3])
+    }
+
+    @Test func sortsAlbumsWithoutAStartDateAsTheOldest() {
+        let albums = [
+            summary(id: "dated", startDate: "2024-01-01"),
+            summary(id: "undated", startDate: nil)
+        ]
+
+        #expect(joinAlbums(order: .fromOldest, albumLists: [albums]).map(\.id.string) == ["undated", "dated"])
+        #expect(joinAlbums(order: .fromNewest, albumLists: [albums]).map(\.id.string) == ["dated", "undated"])
+    }
+
+    @Test func joiningNoListsGivesNoAlbums() {
+        #expect(joinAlbums(order: .fromOldest, albumLists: []).isEmpty)
+        #expect(joinAlbums(order: .fromOldest, albumLists: [[], []]).isEmpty)
     }
 }
