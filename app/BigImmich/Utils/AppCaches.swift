@@ -26,13 +26,13 @@ nonisolated enum AppCaches {
     }
 
     /// Combined size of every cache on disk.
-    static func totalSizeBytes() -> Int64 {
-        all.reduce(0) { $0 + $1.totalSizeBytes() }
+    static func totalSizeBytes(of caches: [DiskCacheReporting] = all) -> Int64 {
+        caches.reduce(0) { $0 + $1.totalSizeBytes() }
     }
 
     /// Empties every cache.
-    static func clear() {
-        for cache in all {
+    static func clear(_ caches: [DiskCacheReporting] = all) {
+        for cache in caches {
             cache.clear()
         }
     }
