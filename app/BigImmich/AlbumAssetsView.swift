@@ -7,14 +7,34 @@ struct AlbumAssetsView: View {
     let initialAssetID: AssetID?
     let startSlideshow: (AssetID) -> Void
     let onExit: () -> Void
-    var immichClient: ImmichClientProtocol = ImmichClient.shared
-    /// Injectable so tests get a private store instead of the shared on-disk cache.
-    var assetsCache: AlbumAssetsCache = .shared
+    let immichClient: ImmichClientProtocol
 
     @FocusState private var focusedAssetID: AssetID?
     @State private var focusRestored = false
-    @State private var state: LoadingState<[AlbumAsset]> = .idle
+    @State private var model: AlbumAssetsViewModel
     @State private var thumbnailErrors: [String] = []
+
+    /// The client and cache are injectable so tests can run the view against fakes and a
+    /// private store instead of the real server and the shared on-disk cache.
+    init(
+        albumID: AlbumID,
+        initialAssetID: AssetID?,
+        startSlideshow: @escaping (AssetID) -> Void,
+        onExit: @escaping () -> Void,
+        immichClient: ImmichClientProtocol = ImmichClient.shared,
+        assetsCache: AlbumAssetsCache = .shared
+    ) {
+        self.albumID = albumID
+        self.initialAssetID = initialAssetID
+        self.startSlideshow = startSlideshow
+        self.onExit = onExit
+        self.immichClient = immichClient
+        _model = State(initialValue: AlbumAssetsViewModel(
+            albumID: albumID,
+            immichClient: immichClient,
+            assetsCache: assetsCache
+        ))
+    }
 
     private let columns = Array(
         repeating: GridItem(.flexible(), spacing: 16),
@@ -27,7 +47,7 @@ struct AlbumAssetsView: View {
                 Text(error).foregroundColor(.red)
             }
 
-            switch state {
+            switch model.state {
             case .idle, .loading:
                 EmptyView()
             case let .failed(message):
@@ -37,7 +57,7 @@ struct AlbumAssetsView: View {
             }
         }
         .task {
-            await loadAssets()
+            await model.load()
         }
         .onExitCommand(perform: onExit)
     }
@@ -98,33 +118,6 @@ struct AlbumAssetsView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             focusedAssetID = targetID
             focusRestored = true
-        }
-    }
-
-    private func loadAssets() async {
-        // Paint instantly from the previous visit's cache; only spin when we have nothing.
-        if let cached = assetsCache.cached(albumID: albumID) {
-            state = .loaded(cached)
-        } else {
-            state = .loading
-        }
-
-        do {
-            let assets = try await immichClient.getAlbumAssets(albumID: albumID)
-            assetsCache.set(albumID: albumID, assets: assets)
-            // Skip the re-render (and focus/scroll reset) when the asset set is unchanged.
-            if case let .loaded(current) = state, current.map(\.id) == assets.map(\.id) {
-                return
-            }
-            state = .loaded(assets)
-        } catch {
-            // Keep the cached grid on a refresh failure; only fail hard with nothing to show.
-            if case .loaded = state {
-                logError(error)
-            } else {
-                state = .failed(error.localizedDescription)
-                logError(error)
-            }
         }
     }
 }
