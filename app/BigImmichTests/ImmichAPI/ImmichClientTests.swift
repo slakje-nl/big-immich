@@ -183,6 +183,33 @@ struct ImmichClientTests {
         #expect(stub.requests.count == 1)
     }
 
+    @Test func getAlbumAssetsStopsWhenTheServerRepeatsAPage() async throws {
+        // A server that keeps naming the page it has just returned must not be followed forever.
+        let stub = StubRequestExecutor([
+            .json(searchPageJSON(assetIDs: ["a"], nextPage: "2")),
+            .json(searchPageJSON(assetIDs: ["b"], nextPage: "2")),
+            .json(searchPageJSON(assetIDs: ["never"], nextPage: nil))
+        ])
+
+        let assets = try await client(stub).getAlbumAssets(albumID: albumID)
+
+        #expect(assets.map(\.id.string) == ["a", "b"])
+        #expect(stub.requests.map { $0.sentJSON?["page"] as? Int } == [1, 2])
+    }
+
+    @Test func getAlbumAssetsStopsWhenTheServerNamesAnEarlierPage() async throws {
+        let stub = StubRequestExecutor([
+            .json(searchPageJSON(assetIDs: ["a"], nextPage: "2")),
+            .json(searchPageJSON(assetIDs: ["b"], nextPage: "1")),
+            .json(searchPageJSON(assetIDs: ["never"], nextPage: nil))
+        ])
+
+        let assets = try await client(stub).getAlbumAssets(albumID: albumID)
+
+        #expect(assets.map(\.id.string) == ["a", "b"])
+        #expect(stub.requests.count == 2)
+    }
+
     @Test func getAlbumAssetsOfAnEmptyAlbumIsEmpty() async throws {
         let stub = StubRequestExecutor([.json(searchPageJSON(assetIDs: [], nextPage: nil))])
 
@@ -330,6 +357,21 @@ struct ImmichClientTests {
         do {
             _ = try await client(stub).hlsStream(assetID: assetID)
             Issue.record("expected a bad response")
+        } catch ImmichAPIError.badResponse {
+            // expected
+        } catch {
+            Issue.record("unexpected error \(error)")
+        }
+    }
+
+    @Test(arguments: ["playlist.m3u8", "8/playlist.m3u8"])
+    func hlsStreamRejectsAVariantWithoutASession(variantURI: String) async {
+        let playlist = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=10800000,RESOLUTION=1920x1080\n\(variantURI)\n"
+        let stub = StubRequestExecutor([.body(Data(playlist.utf8))])
+
+        do {
+            let stream = try await client(stub).hlsStream(assetID: assetID)
+            Issue.record("expected a bad response, got session \(stream.sessionID)")
         } catch ImmichAPIError.badResponse {
             // expected
         } catch {

@@ -146,7 +146,9 @@ public class ImmichClient: ImmichClientProtocol {
 
         let variants = HLSPlaylistParser.parseVariants(playlist: playlist, masterURL: masterURL)
         guard let firstVariant = variants.first,
-              let sessionID = HLSPlaylistParser.sessionID(fromVariantURI: firstVariant.playlistURL.path)
+              let sessionID = HLSPlaylistParser.sessionID(
+                  fromVariantURI: Self.path(of: firstVariant.playlistURL, relativeTo: masterURL)
+              )
         else {
             throw ImmichAPIError.badResponse
         }
@@ -157,6 +159,15 @@ public class ImmichClient: ImmichClientProtocol {
             authHeaders: headers,
             variants: variants
         )
+    }
+
+    /// The variant's path below the master playlist's folder, so that the session id is looked
+    /// for in what the server advertised and never in the master's own path.
+    private static func path(of variantURL: URL, relativeTo masterURL: URL) -> String {
+        let folder = masterURL.deletingLastPathComponent().path
+        let path = variantURL.path
+        guard path.hasPrefix(folder) else { return path }
+        return String(path.dropFirst(folder.count))
     }
 
     /// Releases the server-side transcoding session. Best-effort — failures are ignored since the
@@ -184,7 +195,9 @@ public class ImmichClient: ImmichClientProtocol {
             )
             assets.append(contentsOf: response.assets.items)
 
-            guard let next = response.assets.nextPage, let nextPage = Int(next) else {
+            // Only ever move forward: a server that names the page it has just returned (or an
+            // earlier one) would otherwise be followed forever.
+            guard let next = response.assets.nextPage, let nextPage = Int(next), nextPage > page else {
                 break
             }
             page = nextPage
