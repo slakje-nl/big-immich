@@ -138,6 +138,19 @@ struct HLSPlaylistParserTests {
         #expect(variants.map(\.heightPixels) == [1080])
     }
 
+    @Test func aStreamTagWithoutAURIDoesNotTakeTheNextVariantsURI() {
+        let playlist = """
+        #EXT-X-STREAM-INF:BANDWIDTH=10800000,RESOLUTION=1920x1080
+        #EXT-X-STREAM-INF:BANDWIDTH=6750000,RESOLUTION=1280x720
+        sess-abc/5/playlist.m3u8
+        """
+
+        let variants = HLSPlaylistParser.parseVariants(playlist: playlist, masterURL: masterURL)
+
+        #expect(variants.map(\.heightPixels) == [720])
+        #expect(variants.map(\.index) == [5])
+    }
+
     @Test func keepsAnAbsoluteVariantURI() {
         let playlist = """
         #EXT-X-STREAM-INF:BANDWIDTH=10800000,RESOLUTION=1920x1080

@@ -71,11 +71,15 @@ public enum HLSPlaylistParser {
             let line = lines[index]
             guard line.hasPrefix("#EXT-X-STREAM-INF:") else { continue }
 
-            // The URI is the next line that is neither blank nor a tag.
+            // The URI is the next line that is neither blank nor a tag — up to the next stream
+            // tag, whose URI belongs to that variant.
             var uriLine: String?
             var lookahead = index + 1
             while lookahead < lines.count {
                 let candidate = lines[lookahead]
+                if candidate.hasPrefix("#EXT-X-STREAM-INF:") {
+                    break
+                }
                 if !candidate.isEmpty, !candidate.hasPrefix("#") {
                     uriLine = candidate
                     break
