@@ -57,14 +57,16 @@ struct BigImmichApp: App {
         }
     }
 
-    /// Seeds or clears Immich credentials from launch arguments so UI tests can
-    /// drive a deterministic configuration. No-op during normal use (the flags
-    /// are only ever passed by the UI-test runner).
+    /// Seeds or clears Immich credentials (and, with `-uiTestResetCaches`, empties the
+    /// on-disk caches) from launch arguments so UI tests can drive a deterministic
+    /// configuration. No-op during normal use (the flags are only ever passed by the
+    /// UI-test runner).
     private static func applyUITestConfiguration() {
         let arguments = ProcessInfo.processInfo.arguments
 
         let isUITest = arguments.contains("-uiTestReset")
             || arguments.contains("-uiTestImmichURL")
+            || arguments.contains("-uiTestResetCaches")
         guard isUITest else { return }
 
         // The unsigned UI-test build can't use the shared keychain access group,
@@ -76,6 +78,12 @@ struct BigImmichApp: App {
                   index + 1 < arguments.count
             else { return nil }
             return arguments[index + 1]
+        }
+
+        // The caches survive a relaunch, so a test that must start from a cold cache says so;
+        // one that checks "cached, then refreshed" relaunches without this flag.
+        if arguments.contains("-uiTestResetCaches") {
+            AppCaches.clear()
         }
 
         if arguments.contains("-uiTestReset") {
