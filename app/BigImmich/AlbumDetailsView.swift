@@ -14,6 +14,9 @@ struct AlbumDetailsView: View {
     let viewAssets: () -> Void
     let onExit: () -> Void
     var immichClient: ImmichClientProtocol = ImmichClient.shared
+    /// Injectable so tests get private stores instead of the shared on-disk caches.
+    var albumCache: AlbumDetailCache = .shared
+    var assetsCache: AlbumAssetsCache = .shared
 
     @FocusState private var focusedButton: ButtonFocus?
     @State private var album: Album?
@@ -199,10 +202,10 @@ struct AlbumDetailsView: View {
         // Paint instantly from the previous visit's disk caches, if any, then refresh below.
         // Albums change rarely, so the cached header and asset list are almost always still
         // correct; a brand-new album shows the spinner until its list loads.
-        if let cachedAlbum = AlbumDetailCache.shared.cached(albumID: albumID) {
+        if let cachedAlbum = albumCache.cached(albumID: albumID) {
             album = cachedAlbum
         }
-        if let cachedAssets = AlbumAssetsCache.shared.cached(albumID: albumID) {
+        if let cachedAssets = assetsCache.cached(albumID: albumID) {
             assets = cachedAssets
         }
         if album != nil, assets != nil {
@@ -218,13 +221,13 @@ struct AlbumDetailsView: View {
 
             let loadedAlbum = try await albumTask
             album = loadedAlbum
-            AlbumDetailCache.shared.set(loadedAlbum)
+            albumCache.set(loadedAlbum)
 
             async let thumbnailTask = fetchThumbnail(for: loadedAlbum)
 
             let loadedAssets = try await assetsTask
             assets = loadedAssets
-            AlbumAssetsCache.shared.set(albumID: albumID, assets: loadedAssets)
+            assetsCache.set(albumID: albumID, assets: loadedAssets)
 
             thumbnailImage = try await thumbnailTask
         } catch {

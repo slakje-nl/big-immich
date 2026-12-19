@@ -6,8 +6,10 @@ struct AlbumsView: View {
     let initialAlbumID: AlbumID?
     let onSelectAlbum: (AlbumID, AlbumName) -> Void
     var immichClient: ImmichClientProtocol = ImmichClient.shared
+    /// Injectable so tests get a private store instead of the shared on-disk cache.
+    var albumsCache: AlbumsListCache = .shared
 
-    @FocusState private var focusedAlbumIndex: Int?
+    @FocusState private var focusedAlbumID: AlbumID?
     @State private var focusRestored = false
     @State private var state: LoadingState<[AlbumSummary]> = .idle
     @State private var notYetSetUp = false
@@ -68,12 +70,15 @@ struct AlbumsView: View {
         ScrollViewReader { scrollProxy in
             ScrollView(.vertical) {
                 LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(Array(albums.enumerated()), id: \.offset) { index, album in
+                    // Cells are identified by album, not by position: the list is painted
+                    // from the cache and then refreshed, and a cell must not carry one
+                    // album's state (its loaded thumbnail, focus) over to another.
+                    ForEach(albums) { album in
                         VStack(spacing: 4) {
                             ThumbnailView(
                                 assetID: album.albumThumbnailAssetId,
                                 isVideo: false,
-                                isHighlighted: focusRestored && focusedAlbumIndex == index,
+                                isHighlighted: focusRestored && focusedAlbumID == album.id,
                                 onLoaded: {},
                                 onError: { error in
                                     if !(error is CancellationError) {
@@ -81,14 +86,15 @@ struct AlbumsView: View {
                                             "Asset \(album.id): \(error.localizedDescription)"
                                         )
                                     }
-                                }
+                                },
+                                immichClient: immichClient
                             )
                             .aspectRatio(20 / 9, contentMode: .fill)
-                            .focused($focusedAlbumIndex, equals: index)
+                            .focused($focusedAlbumID, equals: album.id)
                             .onTapGesture {
                                 onSelectAlbum(album.id, album.albumName)
                             }
-                            .id(index)
+                            .id(album.id)
 
                             Text(album.albumName.string)
                                 .foregroundColor(.white)
@@ -111,8 +117,9 @@ struct AlbumsView: View {
         albums: [AlbumSummary],
         scrollProxy: ScrollViewProxy
     ) {
-        let index = initialAlbumID
-            .flatMap { id in albums.firstIndex(where: { $0.id == id }) } ?? 0
+        let target = initialAlbumID
+            .flatMap { id in albums.first(where: { $0.id == id }) } ?? albums.first
+        guard let targetID = target?.id else { return }
         // The target cell may not be materialized yet in the lazy grid, so scroll to it
         // first and set focus a beat later. Until that restore lands we suppress the
         // custom highlight (focusRestored) so the grid doesn't briefly light up the first
@@ -120,10 +127,20 @@ struct AlbumsView: View {
         // this runs — on back-navigation the @State is preserved and would otherwise stay
         // true, letting the transient item-0 focus show through.
         focusRestored = false
-        scrollProxy.scrollTo(index, anchor: .center)
+        scrollProxy.scrollTo(targetID, anchor: .center)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            focusedAlbumIndex = index
+            focusedAlbumID = targetID
             focusRestored = true
+        }
+    }
+
+    /// Whether two lists render the same grid. `AlbumSummary` equality is by id only, so it
+    /// would miss a renamed album or a changed cover; compare what a cell actually shows.
+    private static func showsSame(_ lhs: [AlbumSummary], _ rhs: [AlbumSummary]) -> Bool {
+        lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { old, new in
+            old.id == new.id
+                && old.albumName == new.albumName
+                && old.albumThumbnailAssetId == new.albumThumbnailAssetId
         }
     }
 
@@ -132,7 +149,7 @@ struct AlbumsView: View {
 
         // Paint instantly from the previous launch's cache, if any; only show the spinner
         // when we have nothing to show yet. Then refresh in the background below.
-        if let cached = AlbumsListCache.shared.cached(order: order) {
+        if let cached = albumsCache.cached(order: order) {
             state = .loaded(cached)
         } else {
             state = .loading
@@ -140,9 +157,9 @@ struct AlbumsView: View {
 
         do {
             let albums = try await immichClient.findAlbums(order: order)
-            AlbumsListCache.shared.set(order: order, albums: albums)
+            albumsCache.set(order: order, albums: albums)
             // Avoid a needless state churn (and focus/scroll reset) when nothing changed.
-            if case let .loaded(current) = state, current == albums {
+            if case let .loaded(current) = state, Self.showsSame(current, albums) {
                 return
             }
             state = .loaded(albums)

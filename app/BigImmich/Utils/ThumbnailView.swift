@@ -11,6 +11,7 @@ struct ThumbnailView: View {
     var immichClient: ImmichClientProtocol = ImmichClient.shared
 
     @State private var image: Image?
+    @State private var loadedAssetID: AssetID?
     @State private var isLoading = true
 
     var body: some View {
@@ -40,7 +41,9 @@ struct ThumbnailView: View {
                     .padding(8)
             }
         }
-        .task {
+        // Keyed by the asset: a cell that is handed a different asset (the list behind it
+        // was refreshed) must reload instead of keeping the previous asset's image.
+        .task(id: assetID) {
             await loadThumbnail()
         }
         .frame(height: 150)
@@ -56,6 +59,12 @@ struct ThumbnailView: View {
     }
 
     private func loadThumbnail() async {
+        // Drop an image that belongs to another asset; keep it when the same asset is
+        // merely loaded again (the cell scrolled back into view), to avoid a flash.
+        if loadedAssetID != assetID {
+            image = nil
+            loadedAssetID = nil
+        }
         guard let assetID else {
             isLoading = false
             onLoaded()
@@ -63,14 +72,20 @@ struct ThumbnailView: View {
         }
         isLoading = true
         do {
-            image = try await AssetImageLoader(immichClient: immichClient)
+            let loaded = try await AssetImageLoader(immichClient: immichClient)
                 .load(assetID: assetID, size: .thumbnail, retries: 3)
+            try Task.checkCancellation()
+            image = loaded
+            loadedAssetID = assetID
         } catch {
             if !(error is CancellationError) {
                 onError(error)
                 logError(error)
             }
         }
+        // A cancelled load was superseded by one for another asset (or the cell is gone);
+        // the loading state now belongs to that newer load.
+        guard !Task.isCancelled else { return }
         isLoading = false
         onLoaded()
     }
