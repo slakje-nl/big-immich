@@ -64,7 +64,8 @@ final class SlideshowViewModel {
     @ObservationIgnored private var lastScrubInstant: ContinuousClock.Instant?
     private static let scrubBoundaryGrace: Duration = .seconds(1.2)
 
-    @ObservationIgnored let settings = SlideshowSettings()
+    /// Injectable so tests can run with their own settings instead of the persisted ones.
+    @ObservationIgnored private(set) var settings: SlideshowSettingsProtocol
 
     @ObservationIgnored let immichClient: ImmichClientProtocol
 
@@ -110,6 +111,7 @@ final class SlideshowViewModel {
         initialAlbumName: AlbumName,
         initialAssetID: AssetID?,
         immichClient: ImmichClientProtocol = ImmichClient.shared,
+        settings: SlideshowSettingsProtocol = SlideshowSettings(),
         setIdleTimerDisabled: @escaping @MainActor (Bool) -> Void = {
             UIApplication.shared.isIdleTimerDisabled = $0
         }
@@ -118,6 +120,7 @@ final class SlideshowViewModel {
         self.initialAlbumName = initialAlbumName
         self.initialAssetID = initialAssetID
         self.immichClient = immichClient
+        self.settings = settings
         self.setIdleTimerDisabled = setIdleTimerDisabled
         imageLoader = AssetImageLoader(
             immichClient: immichClient,
