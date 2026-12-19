@@ -49,6 +49,9 @@ struct ThumbnailView: View {
         .frame(height: 150)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .focusable(true)
+        // Not spoken by VoiceOver and not visible: lets UI tests tell which asset's image a
+        // cell is showing right now (empty until one is on screen).
+        .accessibilityIdentifier("thumbnail:\(loadedAssetID?.string ?? "")")
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .stroke(isHighlighted ? Color.white : Color.clear, lineWidth: 6)
