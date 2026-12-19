@@ -19,13 +19,13 @@ final nonisolated class ImageDiskCache: @unchecked Sendable {
     static let fullSizeEnabledDefaultsKey = "cacheFullSizeImages"
 
     /// Caching of thumbnail/preview renditions. Absent (first launch) counts as enabled.
-    static var isThumbnailsEnabled: Bool {
-        UserDefaults.standard.object(forKey: thumbnailsEnabledDefaultsKey) as? Bool ?? true
+    static func isThumbnailsEnabled(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: thumbnailsEnabledDefaultsKey) as? Bool ?? true
     }
 
     /// Caching of full-size slideshow images. Absent (first launch) counts as disabled.
-    static var isFullSizeImagesEnabled: Bool {
-        UserDefaults.standard.bool(forKey: fullSizeEnabledDefaultsKey)
+    static func isFullSizeImagesEnabled(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: fullSizeEnabledDefaultsKey)
     }
 
     private let directory: URL

@@ -9,12 +9,20 @@ import SwiftUI
 final class AssetImageLoader {
     private let immichClient: ImmichClientProtocol
     private let cache: MemoryCache<AssetID, Image>?
+    private let diskCache: ImageDiskCache
+    private let defaults: UserDefaults
 
+    /// `diskCache` and `defaults` (which holds the two "cache images" settings) default to the
+    /// app-wide ones.
     init(
         immichClient: ImmichClientProtocol = ImmichClient.shared,
-        cacheCountLimit: Int? = nil
+        cacheCountLimit: Int? = nil,
+        diskCache: ImageDiskCache = .shared,
+        defaults: UserDefaults = .standard
     ) {
         self.immichClient = immichClient
+        self.diskCache = diskCache
+        self.defaults = defaults
         cache = cacheCountLimit.map { MemoryCache(countLimit: $0, megaBytesLimit: nil) }
     }
 
@@ -37,9 +45,9 @@ final class AssetImageLoader {
         }
 
         let diskKey = Self.diskCacheKey(assetID: assetID, size: size)
-        let diskCacheEnabled = Self.isDiskCacheEnabled(for: size)
+        let diskCacheEnabled = isDiskCacheEnabled(for: size)
         if diskCacheEnabled,
-           let data = ImageDiskCache.shared.data(forKey: diskKey),
+           let data = diskCache.data(forKey: diskKey),
            let uiImage = UIImage(data: data)
         {
             let image = Image(uiImage: uiImage)
@@ -57,7 +65,7 @@ final class AssetImageLoader {
         }
 
         if diskCacheEnabled {
-            ImageDiskCache.shared.store(data, forKey: diskKey)
+            diskCache.store(data, forKey: diskKey)
         }
 
         let image = Image(uiImage: uiImage)
@@ -68,10 +76,10 @@ final class AssetImageLoader {
     /// Whether the on-disk cache is active for this rendition. Browsing renditions
     /// (thumbnail/preview) follow the "cache images" setting; the heavy full-size
     /// slideshow rendition follows the separate, opt-in "cache slideshow images" setting.
-    private static func isDiskCacheEnabled(for size: ThumbnailSize) -> Bool {
+    private func isDiskCacheEnabled(for size: ThumbnailSize) -> Bool {
         switch size {
-        case .thumbnail, .preview: ImageDiskCache.isThumbnailsEnabled
-        case .fullsize, .original: ImageDiskCache.isFullSizeImagesEnabled
+        case .thumbnail, .preview: ImageDiskCache.isThumbnailsEnabled(in: defaults)
+        case .fullsize, .original: ImageDiskCache.isFullSizeImagesEnabled(in: defaults)
         }
     }
 
