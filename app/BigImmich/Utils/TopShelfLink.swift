@@ -7,14 +7,14 @@ struct TopShelfAlbumLink: Equatable {
 }
 
 func parseTopShelfAlbumLink(_ url: URL) -> TopShelfAlbumLink? {
-    guard url.scheme == "bigimmich", url.host == "album" else { return nil }
+    guard url.scheme == TopShelfAlbumURL.scheme, url.host == TopShelfAlbumURL.host else { return nil }
 
     let pathComponents = url.pathComponents.filter { $0 != "/" }
-    guard pathComponents.first == "details" else { return nil }
+    guard pathComponents.first == TopShelfAlbumURL.pathComponent else { return nil }
 
     let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-    guard let id = queryItems.first(where: { $0.name == "albumID" })?.value,
-          let name = queryItems.first(where: { $0.name == "albumName" })?.value
+    guard let id = queryItems.first(where: { $0.name == TopShelfAlbumURL.albumIDParameter })?.value,
+          let name = queryItems.first(where: { $0.name == TopShelfAlbumURL.albumNameParameter })?.value
     else { return nil }
 
     return TopShelfAlbumLink(
