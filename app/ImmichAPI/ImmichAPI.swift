@@ -103,7 +103,10 @@ class ImmichAPIClient {
         }
 
         if let jsonPayload {
+            // `JSONSerialization.data` raises an Objective-C exception — which `try?` cannot
+            // catch — for a payload it cannot encode, so rule that out first.
             guard
+                JSONSerialization.isValidJSONObject(jsonPayload),
                 let jsonData = try? JSONSerialization.data(
                     withJSONObject: jsonPayload
                 )
@@ -486,7 +489,7 @@ public actor ImmichAPI {
             } catch {
                 lastError = error
 
-                if attempt == retries {
+                if attempt == retries || !Self.mayPassOnRetry(error) {
                     throw error
                 }
 
@@ -496,6 +499,22 @@ public actor ImmichAPI {
 
         // should never reach here, but required for compilation
         throw lastError ?? ImmichAPIError.unknownError
+    }
+
+    /// Whether a failed media request is worth repeating: a transport failure or a server-side
+    /// hiccup may pass the next time, while a missing configuration, a bad URL or a client
+    /// error (not found, forbidden…) fails the same way again.
+    static func mayPassOnRetry(_ error: Error) -> Bool {
+        if error is CancellationError {
+            return false
+        }
+        guard let apiError = error as? ImmichAPIError else {
+            return true
+        }
+        if case let .httpErrorCode(statusCode) = apiError {
+            return statusCode >= 500 || statusCode == 408 || statusCode == 429
+        }
+        return false
     }
 
     public func loadMedia(path: String, queryParams: [String: String]?)

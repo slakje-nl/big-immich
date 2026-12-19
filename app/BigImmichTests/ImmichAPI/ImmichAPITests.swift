@@ -62,6 +62,18 @@ struct ImmichAPIRequestTests {
         #expect(request.sentJSON?.count == 2)
     }
 
+    @Test func aPayloadThatIsNotJsonFailsWithoutARequest() async {
+        let stub = StubRequestExecutor([okPing])
+        let api = apiKeyAPI(stub)
+
+        let error = await apiError {
+            let _: Ping = try await api.postObject(path: "/api/search/metadata", jsonPayload: ["when": Date()])
+        }
+
+        #expect(error == .unknownError)
+        #expect(stub.requests.isEmpty)
+    }
+
     @Test func loadArraySkipsInvalidElements() async throws {
         let stub = StubRequestExecutor([.json(#"[{"ok":true},{"nope":1},null,7,{"ok":false}]"#)])
         let api = apiKeyAPI(stub)
@@ -146,6 +158,44 @@ struct ImmichAPIMediaRetryTests {
 
         #expect(error == .httpErrorCode(503))
         #expect(stub.requests.count == 2)
+    }
+
+    @Test(arguments: [408, 429, 500, 503])
+    func retriesAStatusThatMayPass(status: Int) async throws {
+        let stub = StubRequestExecutor([.status(status), .body(bytes)])
+        let api = apiKeyAPI(stub)
+
+        let data = try await api.loadMediaWithRetries(path: "/api/media", queryParams: nil, retries: 3)
+
+        #expect(data == bytes)
+        #expect(stub.requests.count == 2)
+    }
+
+    @Test(arguments: [400, 403, 404])
+    func doesNotRetryAStatusThatCannotPass(status: Int) async {
+        let stub = StubRequestExecutor([.status(status), .body(bytes)])
+        let api = apiKeyAPI(stub)
+
+        let error = await apiError {
+            _ = try await api.loadMediaWithRetries(path: "/api/media", queryParams: nil, retries: 3)
+        }
+
+        #expect(error == .httpErrorCode(status))
+        #expect(stub.requests.count == 1)
+    }
+
+    @Test func doesNotWaitToRetryWithoutAConfiguration() async {
+        let api = ImmichAPI(executor: StubRequestExecutor(), configProvider: { nil })
+        let clock = ContinuousClock()
+
+        let start = clock.now
+        let error = await apiError {
+            _ = try await api.loadMediaWithRetries(path: "/api/media", queryParams: nil, retries: 3)
+        }
+
+        #expect(error == .missingConfig)
+        // Each retry waits half a second; failing at once means none was attempted.
+        #expect(clock.now - start < .milliseconds(400))
     }
 
     @Test func aSingleAttemptFailsWithoutRetrying() async {
