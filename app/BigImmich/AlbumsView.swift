@@ -5,15 +5,28 @@ import SwiftUI
 struct AlbumsView: View {
     let initialAlbumID: AlbumID?
     let onSelectAlbum: (AlbumID, AlbumName) -> Void
-    var immichClient: ImmichClientProtocol = ImmichClient.shared
-    /// Injectable so tests get a private store instead of the shared on-disk cache.
-    var albumsCache: AlbumsListCache = .shared
+    let immichClient: ImmichClientProtocol
 
     @FocusState private var focusedAlbumID: AlbumID?
     @State private var focusRestored = false
-    @State private var state: LoadingState<[AlbumSummary]> = .idle
-    @State private var notYetSetUp = false
+    @State private var model: AlbumsViewModel
     @State private var thumbnailErrors: [String] = []
+
+    /// The client and cache are injectable so tests can run the view against fakes and a
+    /// private store instead of the real server and the shared on-disk cache.
+    init(
+        initialAlbumID: AlbumID?,
+        onSelectAlbum: @escaping (AlbumID, AlbumName) -> Void,
+        immichClient: ImmichClientProtocol = ImmichClient.shared,
+        albumsCache: AlbumsListCache = .shared
+    ) {
+        self.initialAlbumID = initialAlbumID
+        self.onSelectAlbum = onSelectAlbum
+        self.immichClient = immichClient
+        _model = State(
+            initialValue: AlbumsViewModel(immichClient: immichClient, albumsCache: albumsCache)
+        )
+    }
 
     private let columns = Array(
         repeating: GridItem(.flexible(), spacing: 16),
@@ -26,10 +39,10 @@ struct AlbumsView: View {
                 Text(error).foregroundColor(.red)
             }
 
-            if notYetSetUp {
+            if model.notYetSetUp {
                 welcome
             } else {
-                switch state {
+                switch model.state {
                 case .idle, .loading:
                     ProgressView("Loading albums...")
                         .scaleEffect(1.5)
@@ -42,7 +55,7 @@ struct AlbumsView: View {
             }
         }
         .task {
-            await loadAlbums()
+            await model.load()
         }
     }
 
@@ -131,48 +144,6 @@ struct AlbumsView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             focusedAlbumID = targetID
             focusRestored = true
-        }
-    }
-
-    /// Whether two lists render the same grid. `AlbumSummary` equality is by id only, so it
-    /// would miss a renamed album or a changed cover; compare what a cell actually shows.
-    private static func showsSame(_ lhs: [AlbumSummary], _ rhs: [AlbumSummary]) -> Bool {
-        lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { old, new in
-            old.id == new.id
-                && old.albumName == new.albumName
-                && old.albumThumbnailAssetId == new.albumThumbnailAssetId
-        }
-    }
-
-    private func loadAlbums() async {
-        let order: AlbumsOrder = .fromNewest
-
-        // Paint instantly from the previous launch's cache, if any; only show the spinner
-        // when we have nothing to show yet. Then refresh in the background below.
-        if let cached = albumsCache.cached(order: order) {
-            state = .loaded(cached)
-        } else {
-            state = .loading
-        }
-
-        do {
-            let albums = try await immichClient.findAlbums(order: order)
-            albumsCache.set(order: order, albums: albums)
-            // Avoid a needless state churn (and focus/scroll reset) when nothing changed.
-            if case let .loaded(current) = state, Self.showsSame(current, albums) {
-                return
-            }
-            state = .loaded(albums)
-        } catch ImmichAPIError.missingConfig {
-            notYetSetUp = true
-        } catch {
-            // Keep showing the cached list on a refresh failure; only fail hard with nothing.
-            if case .loaded = state {
-                logError(error)
-            } else {
-                state = .failed(error.localizedDescription)
-                logError(error)
-            }
         }
     }
 }
