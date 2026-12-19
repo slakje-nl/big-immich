@@ -11,6 +11,8 @@ import UIKit
 /// thumbnail it is now supposed to show.
 final class RecordingImmichClient: FakeImmichClient {
     private(set) var requestedThumbnails: [AssetID] = []
+    /// The albums whose details were asked for, in order.
+    private(set) var requestedAlbums: [AlbumID] = []
     /// While `false`, album and asset requests wait. Set it to `false` before using the
     /// client to keep the cached content on screen, then to `true` to let the refresh land.
     var refreshReleased = true
@@ -36,6 +38,7 @@ final class RecordingImmichClient: FakeImmichClient {
     }
 
     override func getAlbum(albumID: AlbumID) async throws -> Album {
+        requestedAlbums.append(albumID)
         try await waitForRelease()
         if let album {
             return album
