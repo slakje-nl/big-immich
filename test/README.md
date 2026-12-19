@@ -8,7 +8,8 @@ HTTP, plus checks that keep the mock honest against the Immich API.
 - `mock-immich/server.py` — FastAPI mock of the endpoints the app uses
   (`/server/version`, `/albums`, `/albums/{id}`, `/search/metadata`,
   `/assets/{id}`, `/assets/{id}/thumbnail`, `/auth/login`). Serves real
-  PIL-generated JPEGs so a slideshow actually renders.
+  PIL-generated JPEGs so a slideshow actually renders. Its albums can be
+  changed at runtime (see "Changing the mock's albums" below).
 - `openapi/immich-openapi-specs.json` — vendored Immich OpenAPI spec.
 - `openapi/check.py` — validates the mock's responses against the vendored
   spec (fails on divergence) and reports drift vs the latest upstream spec.
@@ -31,6 +32,26 @@ paused slideshow.
 The app is pointed at the mock via launch arguments the UI test passes
 (`-uiTestImmichURL`, `-uiTestImmichAPIKey`, `-uiTestReset`); these only take
 effect when set, so normal launches are unaffected.
+
+## Changing the mock's albums
+
+The mock starts with two albums (Vacation, Family). UI tests change that
+through control endpoints under `/__test__/`, which are not part of Immich and
+are not checked against the spec. They exist so a test can make the server
+differ between two launches of the app: launch, quit, change the server,
+launch again with the app's caches still on disk.
+
+| Request | Effect |
+| --- | --- |
+| `POST /__test__/reset` | restore the default albums, release a hold |
+| `POST /__test__/albums` | add an album; body fields (all optional): `albumName`, `id`, `assets`, `thumbnail`, `startDate`. By default it gets two assets of its own, so its thumbnail differs from every other album's, and a start date that puts it first in the app's grid |
+| `PATCH /__test__/albums/{id}` | change `albumName`, `thumbnail` (cover), `assets` or `startDate` |
+| `DELETE /__test__/albums/{id}` | remove the album |
+| `POST /__test__/hold` | make every `/api/` request wait, so a test can look at what the app shows from its cache before the refresh lands |
+| `POST /__test__/release` | let the waiting requests through |
+
+The state lives in the server process, so tests that use these endpoints must
+not run in parallel against the same server, and each one resets it first.
 
 ## When the spec drifts
 
