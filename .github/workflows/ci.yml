@@ -40,6 +40,13 @@ jobs:
           set -o pipefail
           just test | tee xcodebuild.log
 
+      - name: Coverage floor
+        run: just coverage-check
+
+      # The tests run unoptimized; this catches what only the optimizer trips over.
+      - name: Release build
+        run: just build-release
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4

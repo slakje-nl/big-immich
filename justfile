@@ -3,6 +3,7 @@
 project := "app/BigImmich.xcodeproj"
 scheme := "Big Immich"
 destination := "platform=tvOS Simulator,name=Apple TV"
+test_result := "build/test.xcresult"
 
 # Point at real Xcode without needing `sudo xcode-select`. Override by exporting
 # DEVELOPER_DIR yourself (CI sets it to the runner's Xcode).
@@ -26,11 +27,18 @@ build-release:
 
 # Run the standard test suite (unit + launch UI test) on the tvOS simulator.
 # The end-to-end slideshow journey is excluded; it needs the mock server
-# (see `just e2e-snapshots`).
+# (see `just e2e-snapshots`). Coverage is recorded for `just coverage-check`.
 test:
+    rm -rf "{{test_result}}"
     xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
         -skip-testing:BigImmichUITests/SlideshowJourneyUITests \
-        -destination "{{destination}}" CODE_SIGNING_ALLOWED=NO
+        -destination "{{destination}}" -enableCodeCoverage YES \
+        -resultBundlePath "{{test_result}}" CODE_SIGNING_ALLOWED=NO
+
+# Fail if the last `just test` run left line coverage under the floors set in
+# test/coverage_check.py (CI gate).
+coverage-check:
+    python3 test/coverage_check.py "{{test_result}}"
 
 # Run only the fast logic unit tests.
 test-unit:
@@ -68,7 +76,7 @@ security:
     gitleaks detect --config .gitleaks.toml --no-banner --redact
 
 # Everything the fast CI runs, in order. Run this before pushing.
-ci: format-check lint security build build-release test
+ci: format-check lint security build build-release test coverage-check
 
 # Report whether the vendored Immich OpenAPI spec drifted from the latest
 # upstream spec (fast, no simulator or mock server needed).
