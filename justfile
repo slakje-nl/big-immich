@@ -26,12 +26,14 @@ build-release:
         CODE_SIGNING_ALLOWED=NO
 
 # Run the standard test suite (unit + launch UI test) on the tvOS simulator.
-# The end-to-end slideshow journey is excluded; it needs the mock server
-# (see `just e2e-snapshots`). Coverage is recorded for `just coverage-check`.
+# The end-to-end UI tests are excluded; they need the mock server (see `just e2e`
+# and `just e2e-snapshots`). Coverage is recorded for `just coverage-check`.
 test:
     rm -rf "{{test_result}}"
     xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
         -skip-testing:BigImmichUITests/SlideshowJourneyUITests \
+        -skip-testing:BigImmichUITests/BrowsingUITests \
+        -skip-testing:BigImmichUITests/SettingsUITests \
         -destination "{{destination}}" -enableCodeCoverage YES \
         -resultBundlePath "{{test_result}}" CODE_SIGNING_ALLOWED=NO
 
@@ -92,6 +94,28 @@ openapi-check:
     trap 'kill %1 2>/dev/null || true' EXIT
     sleep 3
     uv run python openapi/check.py --mock-url http://127.0.0.1:8123
+
+# End-to-end: start the mock Immich server and run every UI test that needs it
+# (browsing, settings, the slideshow journey). The tests change the mock's
+# albums, so they run one at a time rather than on parallel simulator clones.
+# Override the port with MOCK_IMMICH_PORT if 8123 is taken.
+e2e:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    port="${MOCK_IMMICH_PORT:-8123}"
+    cd test && uv sync --quiet
+    uv run python mock-immich/server.py --port "$port" &
+    trap 'kill %1 2>/dev/null || true' EXIT
+    sleep 3
+    cd ..
+    # xcodebuild hands TEST_RUNNER_* variables to the test runner without the prefix.
+    TEST_RUNNER_MOCK_IMMICH_URL="http://127.0.0.1:$port" \
+    xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
+        -only-testing:BigImmichUITests/BrowsingUITests \
+        -only-testing:BigImmichUITests/SettingsUITests \
+        -only-testing:BigImmichUITests/SlideshowJourneyUITests \
+        -parallel-testing-enabled NO \
+        -destination "{{destination}}" CODE_SIGNING_ALLOWED=NO
 
 # End-to-end: start the mock Immich server, run the slideshow journey against
 # it and export a screenshot of each screen into test/snapshots/.

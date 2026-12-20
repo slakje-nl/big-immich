@@ -1,7 +1,8 @@
 # End-to-end test tooling
 
-An offline slideshow journey: a mock Immich server the app talks to over real
-HTTP, plus checks that keep the mock honest against the Immich API.
+Offline UI tests: a mock Immich server the app talks to over real HTTP, the
+XCUITest classes that drive the app against it with the remote, plus checks
+that keep the mock honest against the Immich API.
 
 ## Layout
 
@@ -20,6 +21,7 @@ HTTP, plus checks that keep the mock honest against the Immich API.
 From the repo root:
 
 ```sh
+just e2e             # start mock -> run every UI test that needs it
 just e2e-snapshots   # start mock -> run the journey -> export screenshots
 just openapi-check   # validate the mock against the spec + report drift
 just openapi-drift   # drift only (fast, no server)
@@ -30,8 +32,31 @@ before/after configuring, albums, album details, album assets, slideshow and
 paused slideshow.
 
 The app is pointed at the mock via launch arguments the UI test passes
-(`-uiTestImmichURL`, `-uiTestImmichAPIKey`, `-uiTestReset`); these only take
+(`-uiTestImmichURL`, `-uiTestImmichAPIKey`, `-uiTestReset`, and
+`-uiTestResetCaches` to start with empty on-disk caches); these only take
 effect when set, so normal launches are unaffected.
+
+## The UI tests
+
+They live in `app/BigImmichUITests/` and use the tvOS remote (focus + Select /
+Menu), never taps:
+
+- `BrowsingUITests` — albums grid, album details, asset grid, focus moves and
+  focus restore on the way back; and each of those views across two launches
+  with the server changed in between (cached view first, then the refresh).
+- `SettingsUITests` — first boot, the Settings screen of an unconfigured and
+  of a configured app, the sidebar, the two-stage Menu button.
+- `SlideshowJourneyUITests` — the screenshot journey, typing the credentials.
+- `Support/AppLauncher.swift` — launching the app against the mock, the mock's
+  control endpoints, remote/focus helpers, reading a grid's cells.
+
+A grid cell tells the tests which asset's image it shows through its
+accessibility identifier (`thumbnail:<asset id>`), so "the right cover under
+the right title" is asserted without comparing pixels.
+
+`just e2e` runs them on one simulator, one at a time (`-parallel-testing-enabled
+NO`): they share the mock's state. The mock's address reaches the tests as
+`MOCK_IMMICH_URL`; set `MOCK_IMMICH_PORT` for `just e2e` to use another port.
 
 ## Changing the mock's albums
 
