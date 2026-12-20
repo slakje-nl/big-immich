@@ -381,12 +381,12 @@ final class VideoPlaybackController {
             let fps = await (try? track.load(.nominalFrameRate)) ?? 0
             let descriptions = await (try? track.load(.formatDescriptions)) ?? []
             guard let description = descriptions.first else {
-                await self?.applyTrackInfo(codec: "", frameRate: fps, colorSpace: "")
+                self?.applyTrackInfo(codec: "", frameRate: fps, colorSpace: "")
                 return
             }
             let codec = Self.codecName(CMFormatDescriptionGetMediaSubType(description))
             let colorSpace = Self.colorPrimariesName(description)
-            await self?.applyTrackInfo(codec: codec, frameRate: fps, colorSpace: colorSpace)
+            self?.applyTrackInfo(codec: codec, frameRate: fps, colorSpace: colorSpace)
         }
     }
 

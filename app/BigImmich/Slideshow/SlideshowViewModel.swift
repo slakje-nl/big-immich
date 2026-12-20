@@ -112,7 +112,7 @@ final class SlideshowViewModel {
         initialAlbumName: AlbumName,
         initialAssetID: AssetID?,
         immichClient: ImmichClientProtocol = ImmichClient.shared,
-        settings: SlideshowSettingsProtocol = SlideshowSettings(),
+        settings: SlideshowSettingsProtocol? = nil,
         setIdleTimerDisabled: @escaping @MainActor (Bool) -> Void = {
             UIApplication.shared.isIdleTimerDisabled = $0
         }
@@ -121,6 +121,7 @@ final class SlideshowViewModel {
         self.initialAlbumName = initialAlbumName
         self.initialAssetID = initialAssetID
         self.immichClient = immichClient
+        let settings = settings ?? SlideshowSettings()
         self.settings = settings
         self.setIdleTimerDisabled = setIdleTimerDisabled
         imageLoader = AssetImageLoader(
@@ -430,10 +431,7 @@ final class SlideshowViewModel {
     private func loadAssetMetadata(for assetID: AssetID) {
         let client = immichClient
         Task { [weak self] in
-            guard let detailed = try? await client.getAsset(assetID: assetID)
-            else { return }
-
-            guard let self, slideshowAsset?.asset.id == assetID else { return }
+            guard let detailed = try? await client.getAsset(assetID: assetID), let self, slideshowAsset?.asset.id == assetID else { return }
             detailedAsset = detailed
             userDateTime = formattedCaptureDate(detailed)
             userLocation = formattedLocation(detailed)
@@ -816,8 +814,7 @@ final class SlideshowViewModel {
     /// Once per slideshow session, tells the user when HLS was requested but fell back to
     /// Classic; the underlying reason is already in the debug logs (see `makeHLSSource`).
     private func notifyHLSFallbackIfNeeded(source: VideoSource) {
-        guard settings.slideshowVideoEngine == .hls, source.engine == .classic else { return }
-        guard !hlsFallbackNotified else { return }
+        guard settings.slideshowVideoEngine == .hls, source.engine == .classic, !hlsFallbackNotified else { return }
         hlsFallbackNotified = true
         showInformation("Adaptive (HLS) unavailable — using Classic. See Settings → Debug logs.")
     }
