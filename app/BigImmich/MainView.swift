@@ -2,7 +2,16 @@ import ImmichAPI
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var router = AppRouter()
+    @StateObject private var router: AppRouter
+    private let immichClient: ImmichClientProtocol
+
+    init(
+        router: @autoclosure @escaping () -> AppRouter = AppRouter(),
+        immichClient: ImmichClientProtocol = ImmichClient.shared
+    ) {
+        _router = StateObject(wrappedValue: router())
+        self.immichClient = immichClient
+    }
 
     var body: some View {
         ZStack {
@@ -70,7 +79,8 @@ struct ContentView: View {
                 initialAlbumID: router.albumID,
                 onSelectAlbum: { selectedAlbumID, selectedAlbumName in
                     router.selectAlbum(selectedAlbumID, selectedAlbumName)
-                }
+                },
+                immichClient: immichClient
             )
         case .albumDetails:
             if let albumID = router.albumID {
@@ -85,8 +95,12 @@ struct ContentView: View {
                     },
                     onExit: {
                         router.exitAlbumDetails()
-                    }
+                    },
+                    immichClient: immichClient
                 )
+                // The screen loads its album once; without this a Top Shelf link to another album
+                // would keep showing the one already open.
+                .id(albumID)
             }
         case .albumAssets:
             if let albumID = router.albumID {
@@ -98,7 +112,8 @@ struct ContentView: View {
                     },
                     onExit: {
                         router.exitAlbumAssets()
-                    }
+                    },
+                    immichClient: immichClient
                 )
             }
         case .settings:

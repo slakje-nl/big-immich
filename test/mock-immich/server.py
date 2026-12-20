@@ -5,10 +5,16 @@ Only the endpoints the app calls are implemented, and their responses are
 kept conformant with the vendored Immich OpenAPI spec (validated by
 test/openapi/check.py). Any x-api-key is accepted.
 
+The albums can be changed at runtime through the /__test__/ control endpoints
+(not part of Immich), so a UI test can make the server differ between two
+launches of the app.
+
 Run: uv run python mock-immich/server.py --port 8123
 """
 
 import argparse
+import asyncio
+import copy
 import hashlib
 import io
 
@@ -20,7 +26,7 @@ app = FastAPI()
 
 OWNER_ID = "00000000-0000-4000-8000-000000000000"
 
-ALBUMS = [
+DEFAULT_ALBUMS = [
     {
         "id": "10000000-0000-4000-8000-000000000001",
         "albumName": "Vacation",
@@ -53,6 +59,14 @@ EXIF = {
 }
 
 TIMESTAMP = "2025-06-01T10:15:00.000Z"
+
+# The live state served by the Immich endpoints; the control endpoints mutate it.
+ALBUMS = copy.deepcopy(DEFAULT_ALBUMS)
+# Number of albums added through the control endpoints since the last reset.
+added_albums = 0
+# Cleared while a test holds the Immich endpoints back (see /__test__/hold).
+released = asyncio.Event()
+released.set()
 
 
 def user_dto() -> dict:
@@ -191,6 +205,89 @@ async def login():
         "profileImagePath": "",
         "shouldChangePassword": False,
     }
+
+
+# --- Test control endpoints (not part of the Immich API) ---------------------
+
+
+@app.middleware("http")
+async def hold_immich_requests(request: Request, call_next):
+    """While the mock is held, Immich requests wait for the release. Lets a test
+    look at what the app shows from its cache before a refresh can land."""
+    if request.url.path.startswith("/api/"):
+        await released.wait()
+    return await call_next(request)
+
+
+@app.post("/__test__/reset")
+async def test_reset():
+    """Restores the default albums and releases a hold."""
+    global added_albums
+    ALBUMS[:] = copy.deepcopy(DEFAULT_ALBUMS)
+    added_albums = 0
+    released.set()
+    return {"albums": ALBUMS}
+
+
+@app.post("/__test__/hold")
+async def test_hold():
+    """Makes every Immich request wait until /__test__/release (or a reset)."""
+    released.clear()
+    return {"held": True}
+
+
+@app.post("/__test__/release")
+async def test_release():
+    released.set()
+    return {"held": False}
+
+
+@app.post("/__test__/albums")
+async def test_add_album(request: Request):
+    """Adds an album. Every field is optional: by default the album gets fresh
+    ids, two assets of its own (so its thumbnail differs from every other
+    album's) and a start date newer than the default albums, which puts it
+    first in the app's newest-first grid."""
+    global added_albums
+    body = await request.json()
+    added_albums += 1
+    number = 100 + added_albums
+    assets = body.get("assets") or [
+        f"20000000-0000-4000-8000-{number * 10 + n:012d}" for n in (1, 2)
+    ]
+    album = {
+        "id": body.get("id") or f"10000000-0000-4000-8000-{number:012d}",
+        "albumName": body.get("albumName") or f"Album {added_albums}",
+        "thumbnail": body.get("thumbnail") or assets[0],
+        "startDate": body.get("startDate")
+        or f"2026-01-{min(added_albums, 28):02d}T00:00:00.000Z",
+        "assets": assets,
+    }
+    ALBUMS.append(album)
+    return album
+
+
+@app.patch("/__test__/albums/{album_id}")
+async def test_update_album(album_id: str, request: Request):
+    """Changes an album: `albumName` renames it, `thumbnail` sets its cover,
+    `assets` replaces its asset ids, `startDate` moves it in the grid."""
+    album = find_album(album_id)
+    if album is None:
+        return Response(status_code=404)
+    body = await request.json()
+    for field in ("albumName", "thumbnail", "startDate", "assets"):
+        if field in body:
+            album[field] = body[field]
+    return album
+
+
+@app.delete("/__test__/albums/{album_id}")
+async def test_delete_album(album_id: str):
+    album = find_album(album_id)
+    if album is None:
+        return Response(status_code=404)
+    ALBUMS.remove(album)
+    return Response(status_code=204)
 
 
 def render_image(asset_id: str, size: str) -> bytes:

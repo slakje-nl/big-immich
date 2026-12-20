@@ -71,3 +71,6 @@ test/.venv/
 __pycache__/
 *.pyc
 test/snapshots/
+
+# Local build and test output
+/build/

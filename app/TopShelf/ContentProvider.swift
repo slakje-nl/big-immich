@@ -40,15 +40,7 @@ class ContentProvider: TVTopShelfContentProvider {
         item.title = album.albumName.string
         item.imageShape = .hdtv
 
-        var components = URLComponents()
-        components.scheme = "bigimmich"
-        components.host = "album"
-        components.path = "/details"
-        components.queryItems = [
-            URLQueryItem(name: "albumID", value: album.id.string),
-            URLQueryItem(name: "albumName", value: album.albumName.string)
-        ]
-        if let url = components.url {
+        if let url = TopShelfAlbumURL.make(albumID: album.id, albumName: album.albumName) {
             item.displayAction = TVTopShelfAction(url: url)
         }
 

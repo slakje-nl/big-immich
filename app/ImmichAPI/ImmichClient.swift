@@ -69,14 +69,18 @@ func joinAlbums(order: AlbumsOrder, albumLists: [[AlbumSummary]]) -> [AlbumSumma
 public class ImmichClient: ImmichClientProtocol {
     public static let shared = ImmichClient()
 
-    private init() {}
+    private let api: ImmichAPI
+
+    init(api: ImmichAPI = .shared) {
+        self.api = api
+    }
 
     public func findAlbums(order: AlbumsOrder) async throws -> [AlbumSummary] {
-        async let ownAlbums: [AlbumSummary] = ImmichAPI.shared.loadArray(
+        async let ownAlbums: [AlbumSummary] = api.loadArray(
             path: "/api/albums",
             queryParams: [:]
         )
-        async let sharedAlbums: [AlbumSummary] = ImmichAPI.shared.loadArray(
+        async let sharedAlbums: [AlbumSummary] = api.loadArray(
             path: "/api/albums",
             queryParams: ["shared": "true"]
         )
@@ -87,14 +91,14 @@ public class ImmichClient: ImmichClientProtocol {
     }
 
     public func getAlbum(albumID: AlbumID) async throws -> Album {
-        try await ImmichAPI.shared.loadObject(
+        try await api.loadObject(
             path: "/api/albums/\(albumID.string)",
             queryParams: [:]
         )
     }
 
     public func getAsset(assetID: AssetID) async throws -> AlbumAsset {
-        try await ImmichAPI.shared.loadObject(
+        try await api.loadObject(
             path: "/api/assets/\(assetID.string)",
             queryParams: [:]
         )
@@ -105,7 +109,7 @@ public class ImmichClient: ImmichClientProtocol {
         size: ThumbnailSize,
         retries: Int
     ) async throws -> Data {
-        try await ImmichAPI.shared.loadMediaWithRetries(
+        try await api.loadMediaWithRetries(
             path: "/api/assets/\(assetID.string)/thumbnail",
             queryParams: size.queryParams,
             retries: retries
@@ -116,14 +120,14 @@ public class ImmichClient: ImmichClientProtocol {
         assetID: AssetID,
         size: ThumbnailSize
     ) async throws -> URL {
-        try await ImmichAPI.shared.getUrlWithQueryAuth(
+        try await api.getUrlWithQueryAuth(
             path: "/api/assets/\(assetID.string)/thumbnail",
             queryParams: size.queryParams
         )
     }
 
     public func videoPlaybackURL(assetID: AssetID) async throws -> URL {
-        try await ImmichAPI.shared.getUrlWithQueryAuth(
+        try await api.getUrlWithQueryAuth(
             path: "/api/assets/\(assetID.string)/video/playback",
             queryParams: nil
         )
@@ -135,14 +139,16 @@ public class ImmichClient: ImmichClientProtocol {
     /// player needs, including the header auth that HLS sub-requests require.
     public func hlsStream(assetID: AssetID) async throws -> HLSStream {
         let path = "/api/assets/\(assetID.string)/video/stream/main.m3u8"
-        let data = try await ImmichAPI.shared.loadMedia(path: path, queryParams: nil)
+        let data = try await api.loadMedia(path: path, queryParams: nil)
         let playlist = String(decoding: data, as: UTF8.self)
-        let masterURL = try await ImmichAPI.shared.mediaURL(path: path, queryParams: nil)
-        let headers = try await ImmichAPI.shared.mediaAuthHeaders()
+        let masterURL = try await api.mediaURL(path: path, queryParams: nil)
+        let headers = try await api.mediaAuthHeaders()
 
         let variants = HLSPlaylistParser.parseVariants(playlist: playlist, masterURL: masterURL)
         guard let firstVariant = variants.first,
-              let sessionID = HLSPlaylistParser.sessionID(fromVariantURI: firstVariant.playlistURL.path)
+              let sessionID = HLSPlaylistParser.sessionID(
+                  fromVariantURI: Self.path(of: firstVariant.playlistURL, relativeTo: masterURL)
+              )
         else {
             throw ImmichAPIError.badResponse
         }
@@ -155,15 +161,24 @@ public class ImmichClient: ImmichClientProtocol {
         )
     }
 
+    /// Relative to the master playlist's folder, so the session id is never taken from the
+    /// master's own path.
+    private static func path(of variantURL: URL, relativeTo masterURL: URL) -> String {
+        let folder = masterURL.deletingLastPathComponent().path
+        let path = variantURL.path
+        guard path.hasPrefix(folder) else { return path }
+        return String(path.dropFirst(folder.count))
+    }
+
     /// Releases the server-side transcoding session. Best-effort — failures are ignored since the
     /// server also times sessions out on its own.
     public func endHLSSession(assetID: AssetID, sessionID: String) async {
         let path = "/api/assets/\(assetID.string)/video/stream/\(sessionID)"
-        try? await ImmichAPI.shared.sendRequest(httpMethod: "DELETE", path: path)
+        try? await api.sendRequest(httpMethod: "DELETE", path: path)
     }
 
     public func getServerVersion() async throws -> ServerVersion {
-        try await ImmichAPI.shared.loadObject(
+        try await api.loadObject(
             path: "/api/server/version",
             queryParams: [:]
         )
@@ -174,13 +189,14 @@ public class ImmichClient: ImmichClientProtocol {
         var page = 1
 
         while true {
-            let response: SearchResponse = try await ImmichAPI.shared.postObject(
+            let response: SearchResponse = try await api.postObject(
                 path: "/api/search/metadata",
                 jsonPayload: ["albumIds": [albumID.string], "page": page, "size": 1000]
             )
             assets.append(contentsOf: response.assets.items)
 
-            guard let next = response.assets.nextPage, let nextPage = Int(next) else {
+            // A server that names the page it just returned would otherwise be followed forever.
+            guard let next = response.assets.nextPage, let nextPage = Int(next), nextPage > page else {
                 break
             }
             page = nextPage

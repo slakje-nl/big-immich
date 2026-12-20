@@ -149,4 +149,105 @@ struct ModelDecodingTests {
         ).elements
         #expect(allInvalid.isEmpty)
     }
+
+    @Test func lossyArraySkipsNullsAndValuesOfOtherShapes() throws {
+        let summaries = try decode(
+            LossyArray<AlbumSummary>.self,
+            from: """
+            [null, 7, "text", [1, 2], { "id": "album-1", "albumName": "Ok" }, true]
+            """
+        ).elements
+
+        #expect(summaries.map(\.id.string) == ["album-1"])
+    }
+
+    @Test func lossyArrayRejectsAResponseThatIsNotAnArray() {
+        #expect(throws: DecodingError.self) {
+            try decode(LossyArray<AlbumSummary>.self, from: #"{ "id": "album-1", "albumName": "Ok" }"#)
+        }
+    }
+
+    @Test func decodesAlbumSummaryWithOnlyTheRequiredKeys() throws {
+        let summary = try decode(AlbumSummary.self, from: #"{ "id": "album-1", "albumName": "Bare" }"#)
+
+        #expect(summary.albumThumbnailAssetId == nil)
+        #expect(summary.startDate == nil)
+        #expect(summary.assetCount == nil)
+    }
+
+    @Test func decodesAlbumChangeMarkers() throws {
+        let album = try decode(
+            Album.self,
+            from: """
+            {
+                "id": "album-1",
+                "albumName": "Holidays",
+                "albumThumbnailAssetId": null,
+                "lastModifiedAssetTimestamp": "2025-11-19T21:07:02.749Z",
+                "assetCount": 5
+            }
+            """
+        )
+
+        #expect(album.albumThumbnailAssetId == nil)
+        #expect(album.assetCount == 5)
+        #expect(album.lastModifiedAssetTimestamp == "2025-11-19T21:07:02.749Z")
+    }
+
+    @Test func decodesAssetFileNameAndExifDimensions() throws {
+        let asset = try decode(
+            AlbumAsset.self,
+            from: """
+            {
+                "id": "asset-4",
+                "type": "VIDEO",
+                "duration": 12500,
+                "originalFileName": "clip.mov",
+                "exifInfo": { "exifImageWidth": 3840, "exifImageHeight": 2160, "fileSizeInByte": 1048576 }
+            }
+            """
+        )
+
+        #expect(asset.originalFileName == "clip.mov")
+        #expect(asset.durationMilliseconds == 12500)
+        #expect(asset.exifInfo?.exifImageWidth == 3840)
+        #expect(asset.exifInfo?.exifImageHeight == 2160)
+        #expect(asset.exifInfo?.fileSizeInByte == 1_048_576)
+    }
+
+    @Test func rejectsAnAssetWithoutAType() {
+        #expect(throws: DecodingError.self) {
+            try decode(AlbumAsset.self, from: #"{ "id": "asset-5" }"#)
+        }
+    }
+
+    @Test func rejectsAnIDThatIsNotAString() {
+        #expect(throws: DecodingError.self) {
+            try decode(AssetID.self, from: "42")
+        }
+    }
+
+    @Test func albumsAreIdentifiedByTheirIDAlone() {
+        let original = AlbumSummary(
+            id: AlbumID(rawValue: "album-1"),
+            albumName: AlbumName(rawValue: "Before"),
+            albumThumbnailAssetId: AssetID(rawValue: "asset-1"),
+            startDate: "2025-01-01",
+            assetCount: 1
+        )
+        let renamed = AlbumSummary(
+            id: AlbumID(rawValue: "album-1"),
+            albumName: AlbumName(rawValue: "After"),
+            albumThumbnailAssetId: AssetID(rawValue: "asset-2"),
+            startDate: "2025-02-01",
+            assetCount: 2
+        )
+
+        #expect(original == renamed)
+        #expect(Set([original, renamed]).count == 1)
+        #expect(
+            Album(id: original.id, albumName: original.albumName, albumThumbnailAssetId: nil)
+                == Album(id: original.id, albumName: renamed.albumName, albumThumbnailAssetId: renamed.albumThumbnailAssetId)
+        )
+    }
 }

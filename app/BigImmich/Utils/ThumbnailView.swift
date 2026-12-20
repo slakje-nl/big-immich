@@ -11,6 +11,7 @@ struct ThumbnailView: View {
     var immichClient: ImmichClientProtocol = ImmichClient.shared
 
     @State private var image: Image?
+    @State private var loadedAssetID: AssetID?
     @State private var isLoading = true
 
     var body: some View {
@@ -40,12 +41,15 @@ struct ThumbnailView: View {
                     .padding(8)
             }
         }
-        .task {
+        // Keyed by the asset, so a cell handed another asset by a refresh reloads.
+        .task(id: assetID) {
             await loadThumbnail()
         }
         .frame(height: 150)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .focusable(true)
+        // For UI tests: which asset's image the cell is showing.
+        .accessibilityIdentifier("thumbnail:\(loadedAssetID?.string ?? "")")
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .stroke(isHighlighted ? Color.white : Color.clear, lineWidth: 6)
@@ -56,6 +60,11 @@ struct ThumbnailView: View {
     }
 
     private func loadThumbnail() async {
+        // Keep the image when the same asset is loaded again (scrolled back), to avoid a flash.
+        if loadedAssetID != assetID {
+            image = nil
+            loadedAssetID = nil
+        }
         guard let assetID else {
             isLoading = false
             onLoaded()
@@ -63,14 +72,19 @@ struct ThumbnailView: View {
         }
         isLoading = true
         do {
-            image = try await AssetImageLoader(immichClient: immichClient)
+            let loaded = try await AssetImageLoader(immichClient: immichClient)
                 .load(assetID: assetID, size: .thumbnail, retries: 3)
+            try Task.checkCancellation()
+            image = loaded
+            loadedAssetID = assetID
         } catch {
             if !(error is CancellationError) {
                 onError(error)
                 logError(error)
             }
         }
+        // A cancelled load was superseded; the loading state belongs to the newer one.
+        guard !Task.isCancelled else { return }
         isLoading = false
         onLoaded()
     }

@@ -103,7 +103,10 @@ class ImmichAPIClient {
         }
 
         if let jsonPayload {
+            // `JSONSerialization.data` raises an Objective-C exception — which `try?` cannot
+            // catch — for a payload it cannot encode, so rule that out first.
             guard
+                JSONSerialization.isValidJSONObject(jsonPayload),
                 let jsonData = try? JSONSerialization.data(
                     withJSONObject: jsonPayload
                 )
@@ -153,19 +156,15 @@ class ImmichAPIClient {
     private func getErrorMessage(error: DecodingError) -> String {
         switch error {
         case let .typeMismatch(type, context):
-            return
-                "Type mismatch for type \(type), codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
+            "Type mismatch for type \(type), codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
         case let .valueNotFound(type, context):
-            return
-                "Value not found for type \(type), codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
+            "Value not found for type \(type), codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
         case let .keyNotFound(key, context):
-            return
-                "Key '\(key.stringValue)' not found, codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
+            "Key '\(key.stringValue)' not found, codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
         case let .dataCorrupted(context):
-            return
-                "Data corrupted, codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
+            "Data corrupted, codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
         @unknown default:
-            return "Unknown decoding error: \(error)"
+            "Unknown decoding error: \(error)"
         }
     }
 
@@ -486,7 +485,7 @@ public actor ImmichAPI {
             } catch {
                 lastError = error
 
-                if attempt == retries {
+                if attempt == retries || !Self.mayPassOnRetry(error) {
                     throw error
                 }
 
@@ -496,6 +495,20 @@ public actor ImmichAPI {
 
         // should never reach here, but required for compilation
         throw lastError ?? ImmichAPIError.unknownError
+    }
+
+    /// A transport failure or a 5xx may pass the next time; a client error fails the same way.
+    static func mayPassOnRetry(_ error: Error) -> Bool {
+        if error is CancellationError {
+            return false
+        }
+        guard let apiError = error as? ImmichAPIError else {
+            return true
+        }
+        if case let .httpErrorCode(statusCode) = apiError {
+            return statusCode >= 500 || statusCode == 408 || statusCode == 429
+        }
+        return false
     }
 
     public func loadMedia(path: String, queryParams: [String: String]?)

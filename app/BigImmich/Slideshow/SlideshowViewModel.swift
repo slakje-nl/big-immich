@@ -64,7 +64,7 @@ final class SlideshowViewModel {
     @ObservationIgnored private var lastScrubInstant: ContinuousClock.Instant?
     private static let scrubBoundaryGrace: Duration = .seconds(1.2)
 
-    @ObservationIgnored let settings = SlideshowSettings()
+    @ObservationIgnored private(set) var settings: SlideshowSettingsProtocol
 
     @ObservationIgnored let immichClient: ImmichClientProtocol
 
@@ -79,6 +79,8 @@ final class SlideshowViewModel {
     /// (`loadCurrentAsset` ⇄ `moveToNext`/`moveToPrevious`) checks this so a slideshow
     /// full of faulty assets doesn't keep churning — and spamming errors — after exit.
     @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private var isMovingBackward = false
+    @ObservationIgnored private var unsupportedAssetsInARow = 0
 
     @ObservationIgnored private let videoController = VideoPlaybackController()
 
@@ -110,6 +112,7 @@ final class SlideshowViewModel {
         initialAlbumName: AlbumName,
         initialAssetID: AssetID?,
         immichClient: ImmichClientProtocol = ImmichClient.shared,
+        settings: SlideshowSettingsProtocol? = nil,
         setIdleTimerDisabled: @escaping @MainActor (Bool) -> Void = {
             UIApplication.shared.isIdleTimerDisabled = $0
         }
@@ -118,6 +121,8 @@ final class SlideshowViewModel {
         self.initialAlbumName = initialAlbumName
         self.initialAssetID = initialAssetID
         self.immichClient = immichClient
+        let settings = settings ?? SlideshowSettings()
+        self.settings = settings
         self.setIdleTimerDisabled = setIdleTimerDisabled
         imageLoader = AssetImageLoader(
             immichClient: immichClient,
@@ -426,10 +431,7 @@ final class SlideshowViewModel {
     private func loadAssetMetadata(for assetID: AssetID) {
         let client = immichClient
         Task { [weak self] in
-            guard let detailed = try? await client.getAsset(assetID: assetID)
-            else { return }
-
-            guard let self, slideshowAsset?.asset.id == assetID else { return }
+            guard let detailed = try? await client.getAsset(assetID: assetID), let self, slideshowAsset?.asset.id == assetID else { return }
             detailedAsset = detailed
             userDateTime = formattedCaptureDate(detailed)
             userLocation = formattedLocation(detailed)
@@ -451,6 +453,11 @@ final class SlideshowViewModel {
         stopCurrentPlayer()
 
         let asset = slideshowAsset.asset
+        guard asset.assetType == .image || asset.assetType == .video else {
+            await skipUnsupportedAsset(slideshowAsset)
+            return
+        }
+        unsupportedAssetsInARow = 0
         self.slideshowAsset = slideshowAsset
 
         if previousAlbumID == nil {
@@ -528,6 +535,30 @@ final class SlideshowViewModel {
         }
 
         await preloadAssets()
+    }
+
+    private func skipUnsupportedAsset(_ slideshowAsset: SlideshowAsset) async {
+        let asset = slideshowAsset.asset
+        AppLog.shared.log(
+            "skipped an asset that is neither a photo nor a video: id=\(asset.id) type=\(asset.type)",
+            level: .info,
+            source: "SlideshowView"
+        )
+
+        // A repeating album made only of such assets would be skipped through forever.
+        unsupportedAssetsInARow += 1
+        guard unsupportedAssetsInARow <= slideshowAsset.counter.total else {
+            unsupportedAssetsInARow = 0
+            isLoading = false
+            showInformation("nothing in this album can be shown")
+            return
+        }
+
+        if isMovingBackward {
+            await moveToPrevious()
+        } else {
+            await moveToNext()
+        }
     }
 
     private func preloadAssets() async {
@@ -783,8 +814,7 @@ final class SlideshowViewModel {
     /// Once per slideshow session, tells the user when HLS was requested but fell back to
     /// Classic; the underlying reason is already in the debug logs (see `makeHLSSource`).
     private func notifyHLSFallbackIfNeeded(source: VideoSource) {
-        guard settings.slideshowVideoEngine == .hls, source.engine == .classic else { return }
-        guard !hlsFallbackNotified else { return }
+        guard settings.slideshowVideoEngine == .hls, source.engine == .classic, !hlsFallbackNotified else { return }
         hlsFallbackNotified = true
         showInformation("Adaptive (HLS) unavailable — using Classic. See Settings → Debug logs.")
     }
@@ -957,6 +987,7 @@ final class SlideshowViewModel {
 
     private func moveToNext() async {
         guard !isStopped, let slideshow else { return }
+        isMovingBackward = false
 
         var next: SlideshowAsset?
         do {
@@ -985,6 +1016,7 @@ final class SlideshowViewModel {
 
     private func moveToPrevious() async {
         guard !isStopped, let slideshow else { return }
+        isMovingBackward = true
 
         var previous: SlideshowAsset?
         do {
@@ -1025,6 +1057,9 @@ final class SlideshowViewModel {
 
             if let currentAsset = try await slideshow.current() {
                 await loadCurrentAsset(slideshowAsset: currentAsset)
+            } else {
+                // The albums list hides empty albums, but a Top Shelf link can still open one.
+                showInformation("this album is empty")
             }
         } catch {
             showError(error.localizedDescription)

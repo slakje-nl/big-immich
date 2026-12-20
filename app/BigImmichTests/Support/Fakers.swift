@@ -76,8 +76,7 @@ struct FakeSettings: SlideshowSettingsProtocol {
 
     init(
         slideshowOnceEndedAction: SlideshowOnceEndedAction,
-        slideshowOnceEndedAnotherAlbumSelection:
-        SlideshowOnceEndedAnotherAlbumSelection,
+        slideshowOnceEndedAnotherAlbumSelection: SlideshowOnceEndedAnotherAlbumSelection,
         slideshowDirection: SlideshowDirection
     ) {
         self.slideshowOnceEndedAction = slideshowOnceEndedAction

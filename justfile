@@ -2,7 +2,9 @@
 
 project := "app/BigImmich.xcodeproj"
 scheme := "Big Immich"
-destination := "platform=tvOS Simulator,name=Apple TV"
+# An Apple TV simulator that is installed here; override with `just destination="…" <recipe>`.
+destination := `python3 test/pick_simulator.py`
+test_result := "build/test.xcresult"
 
 # Point at real Xcode without needing `sudo xcode-select`. Override by exporting
 # DEVELOPER_DIR yourself (CI sets it to the runner's Xcode).
@@ -25,17 +27,29 @@ build-release:
         CODE_SIGNING_ALLOWED=NO
 
 # Run the standard test suite (unit + launch UI test) on the tvOS simulator.
-# The end-to-end slideshow journey is excluded; it needs the mock server
-# (see `just e2e-snapshots`).
+# The end-to-end UI tests are excluded; they need the mock server (see `just e2e`
+# and `just e2e-snapshots`). Coverage is recorded for `just coverage-check`.
+# Not on parallel simulator clones: on a slow machine those stretch a test from
+# milliseconds to half a minute, long enough for the app's own timers to fire.
 test:
+    rm -rf "{{test_result}}"
     xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
         -skip-testing:BigImmichUITests/SlideshowJourneyUITests \
-        -destination "{{destination}}" CODE_SIGNING_ALLOWED=NO
+        -skip-testing:BigImmichUITests/BrowsingUITests \
+        -skip-testing:BigImmichUITests/SettingsUITests \
+        -parallel-testing-enabled NO \
+        -destination "{{destination}}" -enableCodeCoverage YES \
+        -resultBundlePath "{{test_result}}" CODE_SIGNING_ALLOWED=NO
+
+# Fail if the last `just test` run left line coverage under the floors set in
+# test/coverage_check.py (CI gate).
+coverage-check:
+    python3 test/coverage_check.py "{{test_result}}"
 
 # Run only the fast logic unit tests.
 test-unit:
     xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
-        -only-testing:BigImmichTests \
+        -only-testing:BigImmichTests -parallel-testing-enabled NO \
         -destination "{{destination}}" CODE_SIGNING_ALLOWED=NO
 
 # Run the unit tests with code coverage and print a per-file report. Informational
@@ -45,7 +59,7 @@ coverage:
     set -euo pipefail
     out="$(mktemp -d)/coverage.xcresult"
     xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
-        -only-testing:BigImmichTests \
+        -only-testing:BigImmichTests -parallel-testing-enabled NO \
         -destination "{{destination}}" -enableCodeCoverage YES \
         -resultBundlePath "$out" CODE_SIGNING_ALLOWED=NO
     xcrun xccov view --report "$out"
@@ -68,7 +82,7 @@ security:
     gitleaks detect --config .gitleaks.toml --no-banner --redact
 
 # Everything the fast CI runs, in order. Run this before pushing.
-ci: format-check lint security build build-release test
+ci: format-check lint security build build-release test coverage-check
 
 # Report whether the vendored Immich OpenAPI spec drifted from the latest
 # upstream spec (fast, no simulator or mock server needed).
@@ -84,6 +98,28 @@ openapi-check:
     trap 'kill %1 2>/dev/null || true' EXIT
     sleep 3
     uv run python openapi/check.py --mock-url http://127.0.0.1:8123
+
+# End-to-end: start the mock Immich server and run every UI test that needs it
+# (browsing, settings, the slideshow journey). The tests change the mock's
+# albums, so they run one at a time rather than on parallel simulator clones.
+# Override the port with MOCK_IMMICH_PORT if 8123 is taken.
+e2e:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    port="${MOCK_IMMICH_PORT:-8123}"
+    cd test && uv sync --quiet
+    uv run python mock-immich/server.py --port "$port" &
+    trap 'kill %1 2>/dev/null || true' EXIT
+    sleep 3
+    cd ..
+    # xcodebuild hands TEST_RUNNER_* variables to the test runner without the prefix.
+    TEST_RUNNER_MOCK_IMMICH_URL="http://127.0.0.1:$port" \
+    xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
+        -only-testing:BigImmichUITests/BrowsingUITests \
+        -only-testing:BigImmichUITests/SettingsUITests \
+        -only-testing:BigImmichUITests/SlideshowJourneyUITests \
+        -parallel-testing-enabled NO \
+        -destination "{{destination}}" CODE_SIGNING_ALLOWED=NO
 
 # End-to-end: start the mock Immich server, run the slideshow journey against
 # it and export a screenshot of each screen into test/snapshots/.

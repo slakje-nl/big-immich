@@ -7,12 +7,34 @@ struct AlbumAssetsView: View {
     let initialAssetID: AssetID?
     let startSlideshow: (AssetID) -> Void
     let onExit: () -> Void
-    var immichClient: ImmichClientProtocol = ImmichClient.shared
+    let immichClient: ImmichClientProtocol
 
-    @FocusState private var focusedAssetIndex: Int?
+    @FocusState private var focusedAssetID: AssetID?
     @State private var focusRestored = false
-    @State private var state: LoadingState<[AlbumAsset]> = .idle
+    /// The asset last focused in the grid; `nil` once the viewer moved the focus out of it.
+    @State private var gridFocusAssetID: AssetID?
+    @State private var model: AlbumAssetsViewModel
     @State private var thumbnailErrors: [String] = []
+
+    init(
+        albumID: AlbumID,
+        initialAssetID: AssetID?,
+        startSlideshow: @escaping (AssetID) -> Void,
+        onExit: @escaping () -> Void,
+        immichClient: ImmichClientProtocol = ImmichClient.shared,
+        assetsCache: AlbumAssetsCache = .shared
+    ) {
+        self.albumID = albumID
+        self.initialAssetID = initialAssetID
+        self.startSlideshow = startSlideshow
+        self.onExit = onExit
+        self.immichClient = immichClient
+        _model = State(initialValue: AlbumAssetsViewModel(
+            albumID: albumID,
+            immichClient: immichClient,
+            assetsCache: assetsCache
+        ))
+    }
 
     private let columns = Array(
         repeating: GridItem(.flexible(), spacing: 16),
@@ -25,17 +47,26 @@ struct AlbumAssetsView: View {
                 Text(error).foregroundColor(.red)
             }
 
-            switch state {
+            switch model.state {
             case .idle, .loading:
                 EmptyView()
             case let .failed(message):
                 Text(message).foregroundColor(.red)
             case let .loaded(assets):
-                grid(assets: assets)
+                if assets.isEmpty {
+                    Text("This album is empty.")
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 50)
+                } else {
+                    grid(assets: assets)
+                }
             }
         }
         .task {
-            await loadAssets()
+            await model.load()
+        }
+        .onReturnFromBackground {
+            await model.load()
         }
         .onExitCommand(perform: onExit)
     }
@@ -44,25 +75,28 @@ struct AlbumAssetsView: View {
         ScrollViewReader { scrollProxy in
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(Array(assets.enumerated()), id: \.offset) { index, asset in
+                    // Keyed by asset, not position: after a refresh a cell must not keep another asset's
+                    // thumbnail or focus.
+                    ForEach(assets) { asset in
                         ThumbnailView(
                             assetID: asset.id,
                             isVideo: asset.assetType == .video,
-                            isHighlighted: focusRestored && focusedAssetIndex == index,
+                            isHighlighted: focusRestored && focusedAssetID == asset.id,
                             onLoaded: {},
                             onError: { error in
                                 thumbnailErrors.append(
                                     "Asset \(asset.id): \(error.localizedDescription)"
                                 )
                                 logError(error)
-                            }
+                            },
+                            immichClient: immichClient
                         )
                         .aspectRatio(20 / 9, contentMode: .fit)
-                        .focused($focusedAssetIndex, equals: index)
+                        .focused($focusedAssetID, equals: asset.id)
                         .onTapGesture {
                             startSlideshow(asset.id)
                         }
-                        .id(index)
+                        .id(asset.id)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -71,15 +105,45 @@ struct AlbumAssetsView: View {
                     focusInitialAsset(assets: assets, scrollProxy: scrollProxy)
                 }
             }
+            // Without a focus section, Down from the menu misses a lone asset far to the left.
+            .focusSection()
+            .onChange(of: focusedAssetID) { _, focused in
+                if let focused {
+                    gridFocusAssetID = focused
+                } else if let last = gridFocusAssetID, shownAssetIDs.contains(last) {
+                    // The asset is still there, so the viewer moved the focus away.
+                    gridFocusAssetID = nil
+                }
+            }
+            .onChange(of: assets.map(\.id)) { old, new in
+                guard let lost = gridFocusAssetID, !new.contains(lost),
+                      let successor = FocusAfterRefresh.successor(of: lost, in: old, remaining: new)
+                else { return }
+                gridFocusAssetID = successor
+                scrollProxy.scrollTo(successor, anchor: .center)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    focusedAssetID = successor
+                    focusRestored = true
+                }
+            }
         }
+    }
+
+    /// Read from the model: a closure would capture the list it was created with.
+    private var shownAssetIDs: [AssetID] {
+        if case let .loaded(assets) = model.state {
+            return assets.map(\.id)
+        }
+        return []
     }
 
     private func focusInitialAsset(
         assets: [AlbumAsset],
         scrollProxy: ScrollViewProxy
     ) {
-        let index = initialAssetID
-            .flatMap { id in assets.firstIndex(where: { $0.id == id }) } ?? 0
+        let target = initialAssetID
+            .flatMap { id in assets.first(where: { $0.id == id }) } ?? assets.first
+        guard let targetID = target?.id else { return }
         // The target cell may not be materialized yet in the lazy grid, so scroll to it
         // first and set focus a beat later. Until that restore lands we suppress the
         // custom highlight (focusRestored) so the grid doesn't briefly light up the first
@@ -87,37 +151,10 @@ struct AlbumAssetsView: View {
         // this runs — on back-navigation the @State is preserved and would otherwise stay
         // true, letting the transient item-0 focus show through.
         focusRestored = false
-        scrollProxy.scrollTo(index, anchor: .center)
+        scrollProxy.scrollTo(targetID, anchor: .center)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            focusedAssetIndex = index
+            focusedAssetID = targetID
             focusRestored = true
-        }
-    }
-
-    private func loadAssets() async {
-        // Paint instantly from the previous visit's cache; only spin when we have nothing.
-        if let cached = AlbumAssetsCache.shared.cached(albumID: albumID) {
-            state = .loaded(cached)
-        } else {
-            state = .loading
-        }
-
-        do {
-            let assets = try await immichClient.getAlbumAssets(albumID: albumID)
-            AlbumAssetsCache.shared.set(albumID: albumID, assets: assets)
-            // Skip the re-render (and focus/scroll reset) when the asset set is unchanged.
-            if case let .loaded(current) = state, current.map(\.id) == assets.map(\.id) {
-                return
-            }
-            state = .loaded(assets)
-        } catch {
-            // Keep the cached grid on a refresh failure; only fail hard with nothing to show.
-            if case .loaded = state {
-                logError(error)
-            } else {
-                state = .failed(error.localizedDescription)
-                logError(error)
-            }
         }
     }
 }

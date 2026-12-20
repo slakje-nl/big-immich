@@ -172,27 +172,42 @@ protocol SlideshowSettingsProtocol {
 }
 
 final class SlideshowSettings: ObservableObject, SlideshowSettingsProtocol {
-    @AppStorage("slideshowInterval") var slideshowInterval: Int = 5
-    @AppStorage("slideshowDirection") var slideshowDirection:
-        SlideshowDirection = .oldestToNewest
-    @AppStorage("slideshowLeftAction") var slideshowLeftAction:
-        SlideshowAction = .goToNext
-    @AppStorage("slideshowRightAction") var slideshowRightAction:
-        SlideshowAction = .goToPrevious
-    @AppStorage("slideshowOnceEndedAction") var slideshowOnceEndedAction: SlideshowOnceEndedAction = .stopAndNotify
-    @AppStorage("slideshowOnceEndedAnotherAlbum") var slideshowOnceEndedAnotherAlbumSelection:
-        SlideshowOnceEndedAnotherAlbumSelection = .random
-    @AppStorage("slideshowShowProgressBar") var slideshowShowProgressBar: SlideshowShowProgressBar = .always
-    @AppStorage("slideshowImageQuality") var slideshowImageQuality: SlideshowImageQuality = .fullsize
-    @AppStorage("slideshowPreloadVideos") var slideshowPreloadVideos: Bool = true
-    /// Defaults to the legacy Classic (progressive) engine — it works on any server. Switching
-    /// to Adaptive (HLS) opts into real-time transcoding + the on-screen quality menu.
-    @AppStorage("slideshowVideoEngine") var slideshowVideoEngine: SlideshowVideoEngine = .classic
-    // Defaults to a pinned 1080p rather than Auto: slideshow clips are often very short, and HLS
-    // ABR cold-starts on the lowest rung and ramps up over several seconds — worsened by real-time
-    // transcoding, where each step up waits on the server to spin up that variant. A short clip
-    // ends before Auto ever climbs, so it looks stuck at low quality. Pinning starts at full
-    // quality immediately (buffering briefly if needed) instead of adapting.
-    @AppStorage("slideshowVideoQuality") var slideshowVideoQuality: SlideshowVideoQuality = .fhd1080
-    @AppStorage("slideshowShowVideoStats") var slideshowShowVideoStats: Bool = false
+    @AppStorage var slideshowInterval: Int
+    @AppStorage var slideshowDirection: SlideshowDirection
+    @AppStorage var slideshowLeftAction: SlideshowAction
+    @AppStorage var slideshowRightAction: SlideshowAction
+    @AppStorage var slideshowOnceEndedAction: SlideshowOnceEndedAction
+    @AppStorage var slideshowOnceEndedAnotherAlbumSelection: SlideshowOnceEndedAnotherAlbumSelection
+    @AppStorage var slideshowShowProgressBar: SlideshowShowProgressBar
+    @AppStorage var slideshowImageQuality: SlideshowImageQuality
+    @AppStorage var slideshowPreloadVideos: Bool
+    @AppStorage var slideshowVideoEngine: SlideshowVideoEngine
+    @AppStorage var slideshowVideoQuality: SlideshowVideoQuality
+    @AppStorage var slideshowShowVideoStats: Bool
+
+    init(store: UserDefaults? = nil) {
+        _slideshowInterval = AppStorage(wrappedValue: 5, "slideshowInterval", store: store)
+        _slideshowDirection = AppStorage(wrappedValue: .oldestToNewest, "slideshowDirection", store: store)
+        _slideshowLeftAction = AppStorage(wrappedValue: .goToNext, "slideshowLeftAction", store: store)
+        _slideshowRightAction = AppStorage(wrappedValue: .goToPrevious, "slideshowRightAction", store: store)
+        _slideshowOnceEndedAction = AppStorage(wrappedValue: .stopAndNotify, "slideshowOnceEndedAction", store: store)
+        _slideshowOnceEndedAnotherAlbumSelection = AppStorage(
+            wrappedValue: .random,
+            "slideshowOnceEndedAnotherAlbum",
+            store: store
+        )
+        _slideshowShowProgressBar = AppStorage(wrappedValue: .always, "slideshowShowProgressBar", store: store)
+        _slideshowImageQuality = AppStorage(wrappedValue: .fullsize, "slideshowImageQuality", store: store)
+        _slideshowPreloadVideos = AppStorage(wrappedValue: true, "slideshowPreloadVideos", store: store)
+        // Defaults to the legacy Classic (progressive) engine — it works on any server. Switching
+        // to Adaptive (HLS) opts into real-time transcoding + the on-screen quality menu.
+        _slideshowVideoEngine = AppStorage(wrappedValue: .classic, "slideshowVideoEngine", store: store)
+        // Defaults to a pinned 1080p rather than Auto: slideshow clips are often very short, and HLS
+        // ABR cold-starts on the lowest rung and ramps up over several seconds — worsened by real-time
+        // transcoding, where each step up waits on the server to spin up that variant. A short clip
+        // ends before Auto ever climbs, so it looks stuck at low quality. Pinning starts at full
+        // quality immediately (buffering briefly if needed) instead of adapting.
+        _slideshowVideoQuality = AppStorage(wrappedValue: .fhd1080, "slideshowVideoQuality", store: store)
+        _slideshowShowVideoStats = AppStorage(wrappedValue: false, "slideshowShowVideoStats", store: store)
+    }
 }

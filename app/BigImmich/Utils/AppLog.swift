@@ -21,9 +21,11 @@ final class AppLog: ObservableObject {
 
     private let countLimit = 200
     private let storageKey = "debugLogs"
+    private let defaults: UserDefaults
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: storageKey),
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: storageKey),
            let stored = try? JSONDecoder().decode([LogEntry].self, from: data)
         {
             entries = stored
@@ -54,7 +56,7 @@ final class AppLog: ObservableObject {
 
     private func persist() {
         if let data = try? JSONEncoder().encode(entries) {
-            UserDefaults.standard.set(data, forKey: storageKey)
+            defaults.set(data, forKey: storageKey)
         }
     }
 }
