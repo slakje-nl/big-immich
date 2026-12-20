@@ -11,6 +11,10 @@ struct AlbumAssetsView: View {
 
     @FocusState private var focusedAssetID: AssetID?
     @State private var focusRestored = false
+    /// The asset the focus was last on while it was in the grid; `nil` once the viewer has
+    /// moved the focus out of the grid. Lets a refresh that removes that asset hand the focus
+    /// to a neighbour instead of leaving nothing focused.
+    @State private var gridFocusAssetID: AssetID?
     @State private var model: AlbumAssetsViewModel
     @State private var thumbnailErrors: [String] = []
 
@@ -53,7 +57,13 @@ struct AlbumAssetsView: View {
             case let .failed(message):
                 Text(message).foregroundColor(.red)
             case let .loaded(assets):
-                grid(assets: assets)
+                if assets.isEmpty {
+                    Text("This album is empty.")
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 50)
+                } else {
+                    grid(assets: assets)
+                }
             }
         }
         .task {
@@ -97,7 +107,37 @@ struct AlbumAssetsView: View {
                     focusInitialAsset(assets: assets, scrollProxy: scrollProxy)
                 }
             }
+            // One section for the focus engine: Down from the menu lands in the grid even
+            // when its only asset sits far to the left of the menu.
+            .focusSection()
+            .onChange(of: focusedAssetID) { _, focused in
+                if let focused {
+                    gridFocusAssetID = focused
+                } else if let last = gridFocusAssetID, shownAssetIDs.contains(last) {
+                    // The asset is still there, so the viewer moved the focus away.
+                    gridFocusAssetID = nil
+                }
+            }
+            .onChange(of: assets.map(\.id)) { old, new in
+                guard let lost = gridFocusAssetID, !new.contains(lost),
+                      let successor = FocusAfterRefresh.successor(of: lost, in: old, remaining: new)
+                else { return }
+                gridFocusAssetID = successor
+                scrollProxy.scrollTo(successor, anchor: .center)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    focusedAssetID = successor
+                    focusRestored = true
+                }
+            }
         }
+    }
+
+    /// The assets on screen right now, read from the model rather than captured by a closure.
+    private var shownAssetIDs: [AssetID] {
+        if case let .loaded(assets) = model.state {
+            return assets.map(\.id)
+        }
+        return []
     }
 
     private func focusInitialAsset(

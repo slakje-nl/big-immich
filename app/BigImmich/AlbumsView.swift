@@ -9,6 +9,10 @@ struct AlbumsView: View {
 
     @FocusState private var focusedAlbumID: AlbumID?
     @State private var focusRestored = false
+    /// The album the focus was last on while it was in the grid; `nil` once the viewer has
+    /// moved the focus out of the grid. Lets a refresh that removes that album hand the focus
+    /// to a neighbour instead of leaving nothing focused.
+    @State private var gridFocusAlbumID: AlbumID?
     @State private var model: AlbumsViewModel
     @State private var thumbnailErrors: [String] = []
 
@@ -123,7 +127,37 @@ struct AlbumsView: View {
                     focusInitialAlbum(albums: albums, scrollProxy: scrollProxy)
                 }
             }
+            // One section for the focus engine: Down from the menu lands in the grid even
+            // when its only album sits far to the left of the menu.
+            .focusSection()
+            .onChange(of: focusedAlbumID) { _, focused in
+                if let focused {
+                    gridFocusAlbumID = focused
+                } else if let last = gridFocusAlbumID, shownAlbumIDs.contains(last) {
+                    // The album is still there, so the viewer moved the focus away.
+                    gridFocusAlbumID = nil
+                }
+            }
+            .onChange(of: albums.map(\.id)) { old, new in
+                guard let lost = gridFocusAlbumID, !new.contains(lost),
+                      let successor = FocusAfterRefresh.successor(of: lost, in: old, remaining: new)
+                else { return }
+                gridFocusAlbumID = successor
+                scrollProxy.scrollTo(successor, anchor: .center)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    focusedAlbumID = successor
+                    focusRestored = true
+                }
+            }
         }
+    }
+
+    /// The albums on screen right now, read from the model rather than captured by a closure.
+    private var shownAlbumIDs: [AlbumID] {
+        if case let .loaded(albums) = model.state {
+            return albums.map(\.id)
+        }
+        return []
     }
 
     private func focusInitialAlbum(

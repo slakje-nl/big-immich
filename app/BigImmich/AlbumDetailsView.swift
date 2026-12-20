@@ -134,6 +134,14 @@ struct AlbumDetailsView: View {
                                 alignment: .top
                             )
                             .padding()
+                            // Focus a button as soon as the buttons are there: with a cached
+                            // album that is at once, long before a slow server answers. A beat
+                            // later, because a view cannot take the focus while it appears.
+                            .onAppear {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                    focusedButton = initialyFocusedButton
+                                }
+                            }
                         }
                         .frame(width: geo.size.width * 0.8, alignment: .top)
                         .padding()
@@ -150,7 +158,6 @@ struct AlbumDetailsView: View {
         }
         .task {
             await model.load()
-            focusedButton = initialyFocusedButton
         }
         .onExitCommand(perform: onExit)
     }

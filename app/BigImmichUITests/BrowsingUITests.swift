@@ -233,6 +233,105 @@ final class BrowsingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["startSlideshowButton"].waitForFocus())
     }
 
+    // MARK: - Focus
+
+    @MainActor
+    func testFocusMovesToTheNextAlbumWhenARefreshRemovesTheFocusedOne() throws {
+        let newest = try MockImmich.addAlbum(named: "Newest")
+        let app = launchOnceToCacheTheAlbumsGrid(of: [newest, vacation, family])
+        try MockImmich.removeAlbum(newest)
+
+        relaunchShowingCachedAlbums([newest, vacation, family], in: app)
+        expectFocus(onAlbum: newest, in: app)
+        try MockImmich.release()
+
+        // Vacation takes the cell Newest had, and with it the focus.
+        expectAlbums([vacation, family], in: app)
+        expectFocus(onAlbum: vacation, in: app)
+    }
+
+    @MainActor
+    func testFocusMovesToTheOnlyAlbumLeftWhenARefreshRemovesTheFocusedOne() throws {
+        let app = launchOnceToCacheTheAlbumsGrid()
+        try MockImmich.removeAlbum(vacation)
+
+        relaunchShowingCachedAlbums(in: app)
+        expectFocus(onAlbum: vacation, in: app)
+        try MockImmich.release()
+
+        expectAlbums([family], in: app)
+        expectFocus(onAlbum: family, in: app)
+        remote.press(.select)
+        expectDetails(of: "Family", items: "2 images", in: app)
+    }
+
+    @MainActor
+    func testFocusMovesToTheNextAssetWhenARefreshRemovesTheFocusedOne() throws {
+        // First launch: visit the asset grid so it gets cached.
+        var app = AppLauncher.launchConfigured(caches: .empty)
+        expectAlbums([vacation, family], in: app)
+        expectFocus(onAlbum: vacation, in: app)
+        remote.press(.select)
+        expectDetails(of: "Vacation", items: "3 images", in: app)
+        openAssetGrid(in: app)
+        expectAssets(vacation.assets, in: app)
+
+        // Meanwhile on the server: the first photo is gone.
+        app.terminate()
+        let assetsNow = Array(vacation.assets.dropFirst())
+        try MockImmich.setAssets(of: vacation, to: assetsNow)
+
+        app = AppLauncher.relaunchKeepingCaches(app)
+        expectAlbums([vacation, family], in: app)
+        expectFocus(onAlbum: vacation, in: app)
+        try MockImmich.hold()
+        remote.press(.select)
+        expectDetails(of: "Vacation", items: "3 images", in: app)
+        openAssetGrid(in: app)
+        expectAssets(vacation.assets, in: app)
+        expectFocus(onAsset: vacation.assets[0], in: app)
+
+        try MockImmich.release()
+        expectAssets(assetsNow, in: app)
+        expectFocus(onAsset: assetsNow[0], in: app)
+    }
+
+    @MainActor
+    func testTheOnlyAlbumCanBeReachedAgainFromTheMenu() throws {
+        try MockImmich.removeAlbum(family)
+        let app = AppLauncher.launchConfigured(caches: .empty)
+        expectAlbums([vacation], in: app)
+        expectFocus(onAlbum: vacation, in: app)
+
+        remote.press(.up)
+        XCTAssertTrue(waitUntil { focusedCell(in: app) == nil }, "Up should leave the grid for the menu")
+        remote.press(.down)
+        expectFocus(onAlbum: vacation, in: app)
+    }
+
+    @MainActor
+    func testCachedAlbumDetailsFocusTheSlideshowButtonBeforeTheServerAnswers() throws {
+        // First launch: visit the details so they get cached.
+        var app = AppLauncher.launchConfigured(caches: .empty)
+        expectAlbums([vacation, family], in: app)
+        expectFocus(onAlbum: vacation, in: app)
+        remote.press(.select)
+        expectDetails(of: "Vacation", items: "3 images", in: app)
+
+        app.terminate()
+        app = AppLauncher.relaunchKeepingCaches(app)
+        expectAlbums([vacation, family], in: app)
+        expectFocus(onAlbum: vacation, in: app)
+
+        try MockImmich.hold()
+        remote.press(.select)
+        expectDetails(of: "Vacation", items: "3 images", in: app)
+        XCTAssertTrue(
+            app.buttons["startSlideshowButton"].waitForFocus(timeout: 5),
+            "the Slideshow button should be focused while the server has not answered yet"
+        )
+    }
+
     // MARK: - Asset grid: cached, then refreshed
 
     @MainActor
