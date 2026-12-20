@@ -87,7 +87,14 @@ part the app depends on.
 
 ## CI
 
-All the Immich checks live in a **separate** workflow, `e2e.yml`, which runs
-on pushes to `main` and on manual dispatch: it runs the OpenAPI conformance +
-drift check and the slideshow journey, uploading the screenshots as an
-artifact. The fast `ci.yml` (every push/PR) does not touch Immich.
+Everything that needs the mock lives in a **separate** workflow, `e2e.yml`,
+with two jobs:
+
+- `ui-tests` runs `just e2e` (browsing, settings and the slideshow journey) on
+  every PR, on pushes to `main` and on manual dispatch.
+- `e2e` runs the OpenAPI conformance + drift check and the screenshot journey,
+  uploading the screenshots as an artifact, on pushes to `main` and on manual
+  dispatch only.
+
+The fast `ci.yml` (every PR) does not touch Immich: it formats, lints, builds
+(Debug and Release), runs the unit tests and checks the coverage floor.
