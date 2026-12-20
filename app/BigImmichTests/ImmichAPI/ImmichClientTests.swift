@@ -310,8 +310,9 @@ struct ImmichClientTests {
             #expect(url.scheme == "http")
             #expect(url.host == "immich.test")
             #expect(url.path == "/api/assets/asset-1/thumbnail")
-            #expect(Set((url.query ?? "").split(separator: "&").map(String.init))
-                == Set(["apiKey=secret", query].compactMap(\.self)))
+            let sent: Set<String> = Set((url.query ?? "").split(separator: "&").map { String($0) })
+            let wanted: Set<String> = Set(["apiKey=secret", query].compactMap(\.self))
+            #expect(sent == wanted)
         }
         #expect(stub.requests.isEmpty)
     }
