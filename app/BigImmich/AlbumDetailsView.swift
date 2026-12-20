@@ -19,8 +19,6 @@ struct AlbumDetailsView: View {
 
     @AppStorage("slideshowInterval") private var slideshowInterval: Int = 5
 
-    /// The client and caches are injectable so tests can run the view against fakes and
-    /// private stores instead of the real server and the shared on-disk caches.
     init(
         albumID: AlbumID,
         initialyFocusedButton: ButtonFocus,
@@ -134,9 +132,8 @@ struct AlbumDetailsView: View {
                                 alignment: .top
                             )
                             .padding()
-                            // Focus a button as soon as the buttons are there: with a cached
-                            // album that is at once, long before a slow server answers. A beat
-                            // later, because a view cannot take the focus while it appears.
+                            // Not after the load: a cached album shows long before a slow server answers.
+                            // A beat later, because a view cannot take the focus while it appears.
                             .onAppear {
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                                     focusedButton = initialyFocusedButton
@@ -157,6 +154,9 @@ struct AlbumDetailsView: View {
             )
         }
         .task {
+            await model.load()
+        }
+        .onReturnFromBackground {
             await model.load()
         }
         .onExitCommand(perform: onExit)

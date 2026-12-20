@@ -22,6 +22,9 @@ final class RecordingImmichClient: FakeImmichClient {
     var thumbnailError: Error?
     /// Returned by `getAlbum`; defaults to the base fake's dummy album.
     var album: Album?
+    /// What the server has now, when it has changed since the client was made.
+    var albumSummariesNow: [AlbumSummary]?
+    var albumAssetsNow: [AlbumID: [AlbumAsset]]?
 
     private func waitForRelease() async throws {
         while !refreshReleased {
@@ -34,6 +37,9 @@ final class RecordingImmichClient: FakeImmichClient {
 
     override func findAlbums(order: AlbumsOrder) async throws -> [AlbumSummary] {
         try await waitForRelease()
+        if let albumSummariesNow {
+            return albumSummariesNow
+        }
         return try await super.findAlbums(order: order)
     }
 
@@ -48,6 +54,9 @@ final class RecordingImmichClient: FakeImmichClient {
 
     override func getAlbumAssets(albumID: AlbumID) async throws -> [AlbumAsset] {
         try await waitForRelease()
+        if let assets = albumAssetsNow?[albumID] {
+            return assets
+        }
         return try await super.getAlbumAssets(albumID: albumID)
     }
 

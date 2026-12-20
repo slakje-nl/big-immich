@@ -76,4 +76,33 @@ struct AlbumsViewTests {
             "the album kept showing its cached cover after the refresh changed it"
         )
     }
+
+    @Test func fetchesTheAlbumsAgainWhenTheAppComesBackFromTheBackground() async {
+        let coverA = AssetID(rawValue: uniqueID("cover-a"))
+        let coverNew = AssetID(rawValue: uniqueID("cover-new"))
+        let albumA = AlbumSummary.named("a", cover: coverA)
+        let client = RecordingImmichClient(albumSummaries: [albumA], albumAssets: [:])
+        let appPhase = AppPhase()
+
+        let window = show(
+            AlbumsView(
+                initialAlbumID: nil,
+                onSelectAlbum: { _, _ in },
+                immichClient: client,
+                albumsCache: cache
+            ),
+            appPhase: appPhase
+        )
+        defer { window.isHidden = true }
+        #expect(await waitUntil { client.requestedThumbnails.contains(coverA) })
+
+        // An album is added on the server while the app sits in the background.
+        client.albumSummariesNow = [.named("new", cover: coverNew), albumA]
+        await appPhase.leaveAndComeBack()
+
+        #expect(
+            await waitUntil { client.requestedThumbnails.contains(coverNew) },
+            "the grid kept the list it had before the app went to the background"
+        )
+    }
 }

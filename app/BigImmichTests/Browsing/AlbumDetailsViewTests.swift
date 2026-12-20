@@ -54,4 +54,33 @@ struct AlbumDetailsViewTests {
             assetsCache.cached(albumID: albumID)?.map(\.id) == [newAsset.id, cachedAsset.id]
         })
     }
+
+    @Test func fetchesTheAlbumAgainWhenTheAppComesBackFromTheBackground() async {
+        let albumID = AlbumID(rawValue: uniqueID("album"))
+        let client = RecordingImmichClient(albumSummaries: [], albumAssets: [albumID: []])
+        let appPhase = AppPhase()
+
+        let window = show(
+            AlbumDetailsView(
+                albumID: albumID,
+                initialyFocusedButton: .slideshow,
+                startSlideshow: {},
+                viewAssets: {},
+                onExit: {},
+                immichClient: client,
+                albumCache: AlbumDetailCache(store: freshStore()),
+                assetsCache: AlbumAssetsCache(store: freshStore())
+            ),
+            appPhase: appPhase
+        )
+        defer { window.isHidden = true }
+        #expect(await waitUntil { client.requestedAlbums == [albumID] })
+
+        await appPhase.leaveAndComeBack()
+
+        #expect(
+            await waitUntil { client.requestedAlbums == [albumID, albumID] },
+            "the album was not asked for again after the app came back"
+        )
+    }
 }

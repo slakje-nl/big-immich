@@ -47,4 +47,35 @@ struct AlbumAssetsViewTests {
             "the new asset's cell kept showing the thumbnail of the asset it displaced"
         )
     }
+
+    @Test func fetchesTheAssetsAgainWhenTheAppComesBackFromTheBackground() async {
+        let albumID = AlbumID(rawValue: uniqueID("album"))
+        let assetA = AlbumAsset.dummy(id: uniqueID("asset-a"))
+        let newAsset = AlbumAsset.dummy(id: uniqueID("asset-new"))
+        let client = RecordingImmichClient(albumSummaries: [], albumAssets: [albumID: [assetA]])
+        let appPhase = AppPhase()
+
+        let window = show(
+            AlbumAssetsView(
+                albumID: albumID,
+                initialAssetID: nil,
+                startSlideshow: { _ in },
+                onExit: {},
+                immichClient: client,
+                assetsCache: AlbumAssetsCache(store: freshStore())
+            ),
+            appPhase: appPhase
+        )
+        defer { window.isHidden = true }
+        #expect(await waitUntil { client.requestedThumbnails.contains(assetA.id) })
+
+        // A photo is added to the album while the app sits in the background.
+        client.albumAssetsNow = [albumID: [newAsset, assetA]]
+        await appPhase.leaveAndComeBack()
+
+        #expect(
+            await waitUntil { client.requestedThumbnails.contains(newAsset.id) },
+            "the grid kept the list it had before the app went to the background"
+        )
+    }
 }

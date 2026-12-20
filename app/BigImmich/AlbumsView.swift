@@ -9,15 +9,11 @@ struct AlbumsView: View {
 
     @FocusState private var focusedAlbumID: AlbumID?
     @State private var focusRestored = false
-    /// The album the focus was last on while it was in the grid; `nil` once the viewer has
-    /// moved the focus out of the grid. Lets a refresh that removes that album hand the focus
-    /// to a neighbour instead of leaving nothing focused.
+    /// The album last focused in the grid; `nil` once the viewer moved the focus out of it.
     @State private var gridFocusAlbumID: AlbumID?
     @State private var model: AlbumsViewModel
     @State private var thumbnailErrors: [String] = []
 
-    /// The client and cache are injectable so tests can run the view against fakes and a
-    /// private store instead of the real server and the shared on-disk cache.
     init(
         initialAlbumID: AlbumID?,
         onSelectAlbum: @escaping (AlbumID, AlbumName) -> Void,
@@ -61,6 +57,9 @@ struct AlbumsView: View {
         .task {
             await model.load()
         }
+        .onReturnFromBackground {
+            await model.load()
+        }
     }
 
     private var welcome: some View {
@@ -87,9 +86,8 @@ struct AlbumsView: View {
         ScrollViewReader { scrollProxy in
             ScrollView(.vertical) {
                 LazyVGrid(columns: columns, spacing: 16) {
-                    // Cells are identified by album, not by position: the list is painted
-                    // from the cache and then refreshed, and a cell must not carry one
-                    // album's state (its loaded thumbnail, focus) over to another.
+                    // Keyed by album, not position: after a refresh a cell must not keep another album's
+                    // thumbnail or focus.
                     ForEach(albums) { album in
                         VStack(spacing: 4) {
                             ThumbnailView(
@@ -127,8 +125,7 @@ struct AlbumsView: View {
                     focusInitialAlbum(albums: albums, scrollProxy: scrollProxy)
                 }
             }
-            // One section for the focus engine: Down from the menu lands in the grid even
-            // when its only album sits far to the left of the menu.
+            // Without a focus section, Down from the menu misses a lone album far to the left.
             .focusSection()
             .onChange(of: focusedAlbumID) { _, focused in
                 if let focused {
@@ -152,7 +149,7 @@ struct AlbumsView: View {
         }
     }
 
-    /// The albums on screen right now, read from the model rather than captured by a closure.
+    /// Read from the model: a closure would capture the list it was created with.
     private var shownAlbumIDs: [AlbumID] {
         if case let .loaded(albums) = model.state {
             return albums.map(\.id)

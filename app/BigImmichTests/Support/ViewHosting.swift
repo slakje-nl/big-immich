@@ -20,6 +20,38 @@ func show(_ view: some View) -> UIWindow {
     return window
 }
 
+/// The app's scene phase as a hosted view sees it, for tests that send the app to the
+/// background and bring it back.
+@MainActor
+@Observable
+final class AppPhase {
+    var phase: ScenePhase = .active
+
+    /// What pressing Home and then coming back to the app does.
+    func leaveAndComeBack() async {
+        phase = .inactive
+        phase = .background
+        try? await Task.sleep(for: .milliseconds(50))
+        phase = .inactive
+        phase = .active
+    }
+}
+
+private struct PhaseHost<Content: View>: View {
+    let appPhase: AppPhase
+    let content: Content
+
+    var body: some View {
+        content.environment(\.scenePhase, appPhase.phase)
+    }
+}
+
+/// Like `show(_:)`, with the scene phase under the test's control.
+@MainActor
+func show(_ view: some View, appPhase: AppPhase) -> UIWindow {
+    show(PhaseHost(appPhase: appPhase, content: view))
+}
+
 /// Polls `condition` for up to five seconds; returns whether it became true.
 @MainActor
 func waitUntil(_ condition: () -> Bool) async -> Bool {

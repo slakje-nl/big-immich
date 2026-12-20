@@ -233,6 +233,23 @@ final class BrowsingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["startSlideshowButton"].waitForFocus())
     }
 
+    // MARK: - Back from the Home Screen
+
+    @MainActor
+    func testAlbumAddedWhileTheAppWasInTheBackgroundAppearsOnReturn() throws {
+        let app = AppLauncher.launchConfigured(caches: .empty)
+        expectAlbums([vacation, family], in: app)
+
+        // To the Home Screen without quitting: tvOS suspends the app, it does not end it.
+        remote.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 20)
+            || app.state == .runningBackground)
+        let newest = try MockImmich.addAlbum(named: "Newest")
+
+        app.activate()
+        expectAlbums([newest, vacation, family], in: app)
+    }
+
     // MARK: - Focus
 
     @MainActor
