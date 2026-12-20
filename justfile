@@ -2,7 +2,7 @@
 
 project := "app/BigImmich.xcodeproj"
 scheme := "Big Immich"
-destination := "platform=tvOS Simulator,name=Apple TV"
+destination := "platform=tvOS Simulator,name=Apple TV 4K (3rd generation)"
 test_result := "build/test.xcresult"
 
 # Point at real Xcode without needing `sudo xcode-select`. Override by exporting
