@@ -2,8 +2,6 @@ import Foundation
 import ImmichAPI
 import Observation
 
-/// Loads an album's asset grid: paints the list cached by the previous visit first, then
-/// refreshes it from the server in the background.
 @Observable
 final class AlbumAssetsViewModel {
     private(set) var state: LoadingState<[AlbumAsset]> = .idle

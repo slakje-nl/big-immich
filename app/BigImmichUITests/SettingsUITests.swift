@@ -170,8 +170,6 @@ final class SettingsUITests: XCTestCase {
 
     // MARK: - Steps
 
-    /// Goes up to the tab bar and right to its last segment, Settings, which opens the
-    /// full-page Settings screen with its sidebar focused.
     @MainActor
     private func openSettings(in app: XCUIApplication) {
         let albumsTab = app.buttons["Albums"]
@@ -188,8 +186,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(backHint.waitForExistence(timeout: 10), "Settings did not open")
     }
 
-    /// Whether focus is on one of the Connection page's controls (the auth method menu or
-    /// a text field), i.e. in the detail pane rather than on the sidebar.
+    /// In the detail pane rather than on the sidebar.
     @MainActor
     private func detailPaneHasFocus(in app: XCUIApplication) -> Bool {
         let focused = NSPredicate(format: "hasFocus == true")

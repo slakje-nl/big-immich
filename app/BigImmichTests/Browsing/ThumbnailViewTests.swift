@@ -15,8 +15,7 @@ private final class Probe: ObservableObject {
     }
 }
 
-/// Hosts a `ThumbnailView` whose asset the test can swap, the way a grid cell is handed a
-/// different asset when the list behind it is refreshed.
+/// Lets a test swap the asset, the way a refresh hands a grid cell a different one.
 private struct ThumbnailHost: View {
     @ObservedObject var probe: Probe
     let immichClient: ImmichClientProtocol

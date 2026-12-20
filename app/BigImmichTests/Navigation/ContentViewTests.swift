@@ -4,7 +4,6 @@ import ImmichAPI
 import Testing
 import UIKit
 
-/// The app's root view: the router's state turned into screens.
 @MainActor
 struct ContentViewTests {
     private let router = AppRouter()
@@ -25,7 +24,6 @@ struct ContentViewTests {
 
         #expect(await waitUntil { client.requestedAlbums == [shown] })
 
-        // The app is sitting on one album's details when another is opened from the Top Shelf.
         let url = try #require(
             URL(string: "bigimmich://album/details?albumID=\(linked.string)&albumName=Linked")
         )

@@ -4,7 +4,6 @@ import Testing
 
 @MainActor
 struct AppLogTests {
-    /// A private defaults suite per test, removed again by `forget`.
     private let suiteName = "test-\(UUID().uuidString)"
 
     private func makeStore() throws -> UserDefaults {

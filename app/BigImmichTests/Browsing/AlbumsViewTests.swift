@@ -3,9 +3,6 @@ import ImmichAPI
 import Testing
 import UIKit
 
-/// The albums grid on screen. What the list contains is covered by `AlbumsViewModelTests`;
-/// these cover what only the rendered grid decides: that each cell ends up with the cover of
-/// the album it shows once a refresh changes the list it was painted with from the cache.
 @MainActor
 struct AlbumsViewTests {
     private let cache = AlbumsListCache(store: freshStore())
@@ -96,7 +93,6 @@ struct AlbumsViewTests {
         defer { window.isHidden = true }
         #expect(await waitUntil { client.requestedThumbnails.contains(coverA) })
 
-        // An album is added on the server while the app sits in the background.
         client.albumSummariesNow = [.named("new", cover: coverNew), albumA]
         await appPhase.leaveAndComeBack()
 

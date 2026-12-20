@@ -4,8 +4,8 @@ import ImmichAPI
 import SwiftUI
 import UIKit
 
-/// Puts a view on screen in a real window, so SwiftUI lays it out and runs its `.task`s.
-/// Hide the returned window when the test is done.
+/// In a real window, so SwiftUI lays the view out and runs its `.task`s. Hide the window
+/// when the test is done.
 @MainActor
 func show(_ view: some View) -> UIWindow {
     let window = if let scene = UIApplication.shared.connectedScenes
@@ -20,14 +20,11 @@ func show(_ view: some View) -> UIWindow {
     return window
 }
 
-/// The app's scene phase as a hosted view sees it, for tests that send the app to the
-/// background and bring it back.
 @MainActor
 @Observable
 final class AppPhase {
     var phase: ScenePhase = .active
 
-    /// What pressing Home and then coming back to the app does.
     func leaveAndComeBack() async {
         phase = .inactive
         phase = .background
@@ -46,13 +43,12 @@ private struct PhaseHost<Content: View>: View {
     }
 }
 
-/// Like `show(_:)`, with the scene phase under the test's control.
 @MainActor
 func show(_ view: some View, appPhase: AppPhase) -> UIWindow {
     show(PhaseHost(appPhase: appPhase, content: view))
 }
 
-/// Polls `condition` for up to five seconds; returns whether it became true.
+/// Gives up after five seconds.
 @MainActor
 func waitUntil(_ condition: () -> Bool) async -> Bool {
     for _ in 0 ..< 250 {
@@ -64,13 +60,12 @@ func waitUntil(_ condition: () -> Bool) async -> Bool {
     return condition()
 }
 
-/// A private, empty on-disk store per test, instead of the caches shared by the whole app.
 func freshStore<Value>() -> CodableDiskCache<Value> {
     CodableDiskCache(name: "test-\(UUID().uuidString)")
 }
 
-/// An id unique to this test run. Thumbnails also go through the shared on-disk image cache,
-/// where a hit would skip the request a test wants to observe.
+/// Thumbnails go through the shared on-disk image cache, where a hit would skip the
+/// request a test wants to observe; unique ids avoid that.
 func uniqueID(_ name: String) -> String {
     "\(name)-\(UUID().uuidString)"
 }

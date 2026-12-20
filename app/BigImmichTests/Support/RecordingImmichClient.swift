@@ -3,26 +3,16 @@ import Foundation
 import ImmichAPI
 import UIKit
 
-/// A fake client for the "paint from the cache, then refresh" flows.
-///
-/// It can hold the refresh back until the test releases it (so the cached content is
-/// guaranteed to be shown first), fail the refresh, and it records which thumbnails get
-/// requested — a view that keeps showing what it showed before a refresh never asks for the
-/// thumbnail it is now supposed to show.
+/// Records which thumbnails get requested: a view that keeps showing what it showed before
+/// a refresh never asks for the thumbnail it is now supposed to show.
 final class RecordingImmichClient: FakeImmichClient {
     private(set) var requestedThumbnails: [AssetID] = []
-    /// The albums whose details were asked for, in order.
     private(set) var requestedAlbums: [AlbumID] = []
-    /// While `false`, album and asset requests wait. Set it to `false` before using the
-    /// client to keep the cached content on screen, then to `true` to let the refresh land.
+    /// While `false`, album and asset requests wait, which keeps the cached content on screen.
     var refreshReleased = true
-    /// Thrown by album and asset requests instead of returning.
     var refreshError: Error?
-    /// Thrown by thumbnail requests instead of returning an image.
     var thumbnailError: Error?
-    /// Returned by `getAlbum`; defaults to the base fake's dummy album.
     var album: Album?
-    /// What the server has now, when it has changed since the client was made.
     var albumSummariesNow: [AlbumSummary]?
     var albumAssetsNow: [AlbumID: [AlbumAsset]]?
 

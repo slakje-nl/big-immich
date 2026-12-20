@@ -3,10 +3,6 @@ import ImmichAPI
 import Testing
 import UIKit
 
-/// The asset grid on screen. What the list contains is covered by
-/// `AlbumAssetsViewModelTests`; this covers what only the rendered grid decides: that each
-/// cell ends up with the thumbnail of the asset it shows once a refresh changes the list it
-/// was painted with from the cache.
 @MainActor
 struct AlbumAssetsViewTests {
     @Test func loadsTheThumbnailOfAnAssetAddedByTheRefresh() async {
@@ -69,7 +65,6 @@ struct AlbumAssetsViewTests {
         defer { window.isHidden = true }
         #expect(await waitUntil { client.requestedThumbnails.contains(assetA.id) })
 
-        // A photo is added to the album while the app sits in the background.
         client.albumAssetsNow = [albumID: [newAsset, assetA]]
         await appPhase.leaveAndComeBack()
 

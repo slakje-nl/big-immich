@@ -13,16 +13,11 @@ import XCTest
 // MARK: - Launching
 
 enum AppLauncher {
-    /// What the app's on-disk caches hold when it starts.
     enum Caches {
-        /// Emptied at launch: the app starts cold and loads everything from the server.
         case empty
-        /// Whatever the previous launch left behind: views paint from it, then refresh.
         case kept
     }
 
-    /// Launches the app with credentials already in place, for the mock server unless
-    /// another `serverURL` is given (e.g. one nothing listens on).
     @MainActor
     @discardableResult
     static func launchConfigured(
@@ -39,15 +34,12 @@ enum AppLauncher {
         return launch(arguments: arguments)
     }
 
-    /// Launches the app as on first boot: no credentials, empty caches.
     @MainActor
     @discardableResult
     static func launchUnconfigured() -> XCUIApplication {
         launch(arguments: ["-uiTestReset", "-uiTestResetCaches"])
     }
 
-    /// Quits the app and starts it again with what it cached still on disk. Change the
-    /// mock's state between the two launches to test "the server changed meanwhile".
     @MainActor
     @discardableResult
     static func relaunchKeepingCaches(_ app: XCUIApplication) -> XCUIApplication {
@@ -66,8 +58,7 @@ enum AppLauncher {
 
 // MARK: - Mock server control
 
-/// Talks to the mock server's `/__test__/` control endpoints, which change the albums it
-/// serves. The base URL comes from `MOCK_IMMICH_URL` (pass it to xcodebuild as
+/// The base URL comes from `MOCK_IMMICH_URL` (pass it to xcodebuild as
 /// `TEST_RUNNER_MOCK_IMMICH_URL`) and defaults to the port the `just` recipes use.
 enum MockImmich {
     static let baseURL = ProcessInfo.processInfo
@@ -77,7 +68,6 @@ enum MockImmich {
     struct Album: Decodable {
         let id: String
         let albumName: String
-        /// Asset id of the album's cover.
         let thumbnail: String
         let assets: [String]
     }
@@ -103,13 +93,11 @@ enum MockImmich {
         ]
     )
 
-    /// Restores the default albums and releases a hold.
     static func reset() throws {
         _ = try send("POST", "/__test__/reset")
     }
 
-    /// Makes the mock sit on every Immich request until `release()`. While it holds, the
-    /// app can only show what it has cached; nothing it asks the server for arrives.
+    /// While held, the app can only show what it has cached.
     static func hold() throws {
         _ = try send("POST", "/__test__/hold")
     }
@@ -118,8 +106,7 @@ enum MockImmich {
         _ = try send("POST", "/__test__/release")
     }
 
-    /// Adds an album with its own assets and cover. It is newer than every album already
-    /// there, so the app lists it first.
+    /// Newer than every album already there, so the app lists it first.
     @discardableResult
     static func addAlbum(named name: String) throws -> Album {
         let data = try send("POST", "/__test__/albums", body: ["albumName": name])
@@ -130,12 +117,10 @@ enum MockImmich {
         _ = try send("PATCH", "/__test__/albums/\(album.id)", body: ["albumName": name])
     }
 
-    /// Makes `assetID` the album's cover.
     static func setCover(of album: Album, to assetID: String) throws {
         _ = try send("PATCH", "/__test__/albums/\(album.id)", body: ["thumbnail": assetID])
     }
 
-    /// Replaces the album's assets.
     static func setAssets(of album: Album, to assetIDs: [String]) throws {
         _ = try send("PATCH", "/__test__/albums/\(album.id)", body: ["assets": assetIDs])
     }
@@ -190,7 +175,7 @@ enum MockImmich {
 // MARK: - Remote and focus
 
 extension XCUIRemote {
-    /// Presses `button` `times` times, pausing briefly so the focus engine keeps up.
+    /// Pauses between presses so the focus engine keeps up.
     func press(_ button: XCUIRemote.Button, times: Int) {
         for _ in 0 ..< times {
             press(button)
@@ -200,18 +185,15 @@ extension XCUIRemote {
 }
 
 extension XCUIElement {
-    /// Waits until the element exists and has focus.
     func waitForFocus(timeout: TimeInterval = 10) -> Bool {
         waitUntil(timeout: timeout) { self.exists && self.hasFocus }
     }
 
-    /// Waits until the element is gone from the screen.
     func waitForDisappearance(timeout: TimeInterval = 10) -> Bool {
         waitUntil(timeout: timeout) { !self.exists }
     }
 }
 
-/// Polls `condition` until it holds or `timeout` passes; returns whether it held.
 func waitUntil(timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
     let deadline = Date().addingTimeInterval(timeout)
     while Date() < deadline {
@@ -225,12 +207,10 @@ func waitUntil(timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
 
 // MARK: - Thumbnail grids
 
-/// One cell of the albums grid or of an album's asset grid, as it is on screen.
 struct GridCell: Equatable, CustomStringConvertible {
-    /// The id of the asset whose image the cell shows; empty while nothing is loaded.
-    /// The app publishes it in the thumbnail's accessibility identifier.
+    /// From the thumbnail's accessibility identifier; empty while nothing is loaded.
     let shownAssetID: String
-    /// The text under the thumbnail (the album name); nil in the asset grid.
+    /// `nil` in the asset grid.
     let title: String?
     let isFocused: Bool
 
@@ -241,9 +221,7 @@ struct GridCell: Equatable, CustomStringConvertible {
 }
 
 extension XCUIApplication {
-    /// The grid's cells in reading order. Everything is read from a single snapshot of the
-    /// screen, so the cells describe the same moment. A title belongs to the thumbnail
-    /// it sits under.
+    /// Read from a single snapshot, so the cells describe the same moment.
     @MainActor
     func gridCells() -> [GridCell] {
         guard let root = try? snapshot() else { return [] }
@@ -287,7 +265,6 @@ extension XCUIApplication {
 }
 
 extension XCTestCase {
-    /// Attaches a screenshot to the test result, for debugging a failure by eye.
     @MainActor
     func attachScreenshot(of app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())

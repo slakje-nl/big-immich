@@ -1,9 +1,7 @@
 import Foundation
 
-/// The deep link a Top Shelf item opens: `bigimmich://album/details?albumID=…&albumName=…`.
-///
-/// Lives here because both the Top Shelf extension (which builds the link) and the app (which
-/// parses it, see `parseTopShelfAlbumLink`) import this module.
+/// `bigimmich://album/details?albumID=…&albumName=…`. In this module because both the
+/// Top Shelf extension (builds it) and the app (parses it) import it.
 public enum TopShelfAlbumURL {
     public static let scheme = "bigimmich"
     public static let host = "album"

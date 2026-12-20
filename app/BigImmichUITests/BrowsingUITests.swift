@@ -36,7 +36,6 @@ final class BrowsingUITests: XCTestCase {
     func testAlbumsGridShowsEveryAlbumWithItsOwnCover() {
         let app = AppLauncher.launchConfigured(caches: .empty)
 
-        // Newest first.
         expectAlbums([vacation, family], in: app)
         expectFocus(onAlbum: vacation, in: app)
     }
@@ -240,7 +239,6 @@ final class BrowsingUITests: XCTestCase {
         let app = AppLauncher.launchConfigured(caches: .empty)
         expectAlbums([vacation, family], in: app)
 
-        // To the Home Screen without quitting: tvOS suspends the app, it does not end it.
         remote.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 20)
             || app.state == .runningBackground)
@@ -416,7 +414,6 @@ final class BrowsingUITests: XCTestCase {
         expectAlbums(albums, in: app)
     }
 
-    /// From the album details, moves down to View assets and selects it.
     @MainActor
     private func openAssetGrid(in app: XCUIApplication) {
         let viewAssets = app.buttons["viewAssetsButton"]
@@ -429,7 +426,6 @@ final class BrowsingUITests: XCTestCase {
         XCTAssertTrue(viewAssets.waitForDisappearance(), "the asset grid did not open")
     }
 
-    /// Presses `direction` until the album's cell has focus (at most a row's worth).
     @MainActor
     private func moveFocus(
         _ direction: XCUIRemote.Button,
@@ -449,8 +445,6 @@ final class BrowsingUITests: XCTestCase {
 
     // MARK: - Expectations
 
-    /// The albums grid shows exactly these albums, in this order, each cell with its own
-    /// album's name and its own album's cover.
     @MainActor
     private func expectAlbums(
         _ albums: [MockImmich.Album],
@@ -475,7 +469,6 @@ final class BrowsingUITests: XCTestCase {
         )
     }
 
-    /// The asset grid shows exactly these assets, in this order, each cell with its own image.
     @MainActor
     private func expectAssets(
         _ assetIDs: [String],
@@ -531,7 +524,6 @@ final class BrowsingUITests: XCTestCase {
         )
     }
 
-    /// The album details screen is up, for the album with this name and item count.
     @MainActor
     private func expectDetails(
         of albumName: String,

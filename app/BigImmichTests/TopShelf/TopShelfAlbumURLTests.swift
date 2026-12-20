@@ -3,8 +3,6 @@ import Foundation
 import ImmichAPI
 import Testing
 
-/// The Top Shelf extension builds its links with `TopShelfAlbumURL.make`; the app reads them with
-/// `parseTopShelfAlbumLink`. These tests keep the two in step.
 @MainActor
 struct TopShelfAlbumURLTests {
     private func url(id: String, name: String) throws -> URL {

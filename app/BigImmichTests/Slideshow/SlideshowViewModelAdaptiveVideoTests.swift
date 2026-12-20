@@ -5,9 +5,6 @@ import ImmichAPI
 import SwiftUI
 import Testing
 
-/// Videos on the adaptive (HLS) engine: which rendition plays, the session it holds on the
-/// server, falling back to the classic engine, and the quality row of the options overlay.
-/// The playlists are local, silent audio clips, so nothing here touches a network.
 @MainActor
 struct SlideshowViewModelAdaptiveVideoTests {
     private static let fallbackNotice = "Adaptive (HLS) unavailable — using Classic. See Settings → Debug logs."
@@ -22,7 +19,6 @@ struct SlideshowViewModelAdaptiveVideoTests {
         return settings
     }
 
-    /// An adaptive stream whose master playlist and two renditions are separate local clips.
     private func adaptiveStream(master: URL? = nil) throws -> HLSStream {
         try HLSStream(
             sessionID: "session-1",

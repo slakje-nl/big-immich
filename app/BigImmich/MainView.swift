@@ -5,7 +5,6 @@ struct ContentView: View {
     @StateObject private var router: AppRouter
     private let immichClient: ImmichClientProtocol
 
-    /// The router and client are injectable so tests can drive the navigation against a fake.
     init(
         router: @autoclosure @escaping () -> AppRouter = AppRouter(),
         immichClient: ImmichClientProtocol = ImmichClient.shared
@@ -99,8 +98,8 @@ struct ContentView: View {
                     },
                     immichClient: immichClient
                 )
-                // The screen loads its album once. Tie it to the album, so opening another
-                // one while it is on screen (a Top Shelf link) shows that album instead.
+                // The screen loads its album once; without this a Top Shelf link to another album
+                // would keep showing the one already open.
                 .id(albumID)
             }
         case .albumAssets:

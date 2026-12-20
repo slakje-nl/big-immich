@@ -4,8 +4,6 @@ import Foundation
 import ImmichAPI
 import UIKit
 
-/// The server as the slideshow sees it: it records what gets requested and lets a test hold
-/// back, or fail, each kind of request.
 final class SlideshowFakeClient: FakeImmichClient {
     struct ThumbnailRequest: Equatable {
         let assetID: AssetID
@@ -22,15 +20,12 @@ final class SlideshowFakeClient: FakeImmichClient {
     /// While `false`, the album list request waits, which keeps the slideshow loading.
     var albumsReleased = true
     var albumsError: Error?
-    /// Albums whose asset list cannot be fetched.
     var failingAlbums: Set<AlbumID> = []
-    /// Assets whose image cannot be fetched.
     var failingThumbnails: Set<AssetID> = []
     /// Where each video plays from; a video without an entry has no playback URL.
     var videoURLs: [AssetID: URL] = [:]
     /// The adaptive stream of each video; a video without an entry has none.
     var hlsStreams: [AssetID: HLSStream] = [:]
-    /// What `getAsset` returns; defaults to the base fake's bare asset.
     var detailedAssets: [AssetID: AlbumAsset] = [:]
 
     override func findAlbums(order: AlbumsOrder) async throws -> [AlbumSummary] {
@@ -98,7 +93,7 @@ final class SlideshowFakeClient: FakeImmichClient {
     }
 }
 
-/// Local media for the player, so video tests need neither a network nor a video encoder.
+/// Local media, so video tests need neither a network nor a video encoder.
 enum TestMedia {
     /// A silent WAV file of the given length. `AVPlayer` loads, plays, seeks and finishes it
     /// like any video, it just has no picture.
@@ -185,7 +180,6 @@ enum TestMedia {
         return url
     }
 
-    /// A playback URL the player cannot open.
     static func unplayableURL() -> URL {
         FileManager.default.temporaryDirectory
             .appendingPathComponent("missing-\(UUID().uuidString).wav")
@@ -193,7 +187,7 @@ enum TestMedia {
 }
 
 extension AlbumAsset {
-    /// An asset with an id unique to this test run (the slideshow goes through shared caches).
+    /// Unique ids: the slideshow goes through caches shared by the whole test process.
     static func photo(_ name: String = "photo", exifInfo: ExifInfo? = nil) -> AlbumAsset {
         AlbumAsset(
             id: AssetID(rawValue: uniqueID(name)),
@@ -243,7 +237,6 @@ extension FakeSettings {
     }
 }
 
-/// A slideshow view model wired to a fake server.
 @MainActor
 struct SlideshowHarness {
     let viewModel: SlideshowViewModel
@@ -251,10 +244,7 @@ struct SlideshowHarness {
     let albums: [AlbumSummary]
     private let idleTimer: IdleTimerRecorder
 
-    /// - Parameters:
-    ///   - albums: the albums on the server, in the order the server lists them; the slideshow
-    ///     starts in the first one.
-    ///   - startAt: the asset the slideshow is opened on, or `nil` for the album's first.
+    /// `albums` are in the order the server lists them; the slideshow starts in the first.
     init(
         albums albumContents: [[AlbumAsset]],
         startAt: AssetID? = nil,
@@ -284,7 +274,6 @@ struct SlideshowHarness {
         self.init(albums: [assets], startAt: startAt, settings: settings)
     }
 
-    /// Every value written to the system idle-timer switch, in order.
     var idleTimerDisabledValues: [Bool] {
         idleTimer.values
     }
@@ -313,7 +302,6 @@ extension SlideshowHarness {
         return slideshow
     }
 
-    /// What the player on screen is playing from.
     var playingURL: URL? {
         (viewModel.currentPlayer?.currentItem?.asset as? AVURLAsset)?.url
     }

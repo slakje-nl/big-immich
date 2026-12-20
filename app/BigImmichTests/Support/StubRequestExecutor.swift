@@ -1,12 +1,10 @@
 import Foundation
 @testable import ImmichAPI
 
-/// What the stubbed server answers to one request.
 enum StubReply: Sendable {
     case http(status: Int, body: Data)
     /// A response that is not an `HTTPURLResponse`.
     case nonHTTP
-    /// A transport failure, thrown instead of returning a response.
     case failure(any Error)
 
     static func json(_ body: String, status: Int = 200) -> StubReply {
@@ -22,8 +20,6 @@ enum StubReply: Sendable {
     }
 }
 
-/// Stands in for the network under `ImmichAPI`: answers every request from a script and
-/// records what was sent.
 final class StubRequestExecutor: RequestExecuting, @unchecked Sendable {
     typealias Route = @Sendable (URLRequest) async throws -> StubReply
 
@@ -80,7 +76,6 @@ final class StubRequestExecutor: RequestExecuting, @unchecked Sendable {
 }
 
 extension URLRequest {
-    /// The request's query items as a dictionary.
     var sentQuery: [String: String] {
         guard let url, let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
             return [:]
@@ -88,7 +83,6 @@ extension URLRequest {
         return Dictionary(items.map { ($0.name, $0.value ?? "") }) { first, _ in first }
     }
 
-    /// The request's JSON body as a dictionary, `nil` when there is none.
     var sentJSON: [String: Any]? {
         guard let httpBody else { return nil }
         return (try? JSONSerialization.jsonObject(with: httpBody)) as? [String: Any]
@@ -107,7 +101,6 @@ enum ImmichAPIFailure: Equatable {
     case other(String)
 }
 
-/// The error `operation` throws, `nil` when it succeeds.
 func apiError(of operation: () async throws -> Void) async -> ImmichAPIFailure? {
     do {
         try await operation()

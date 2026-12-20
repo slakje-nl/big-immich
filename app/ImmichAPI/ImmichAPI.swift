@@ -501,9 +501,7 @@ public actor ImmichAPI {
         throw lastError ?? ImmichAPIError.unknownError
     }
 
-    /// Whether a failed media request is worth repeating: a transport failure or a server-side
-    /// hiccup may pass the next time, while a missing configuration, a bad URL or a client
-    /// error (not found, forbidden…) fails the same way again.
+    /// A transport failure or a 5xx may pass the next time; a client error fails the same way.
     static func mayPassOnRetry(_ error: Error) -> Bool {
         if error is CancellationError {
             return false

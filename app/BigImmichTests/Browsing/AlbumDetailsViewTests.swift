@@ -3,9 +3,6 @@ import ImmichAPI
 import Testing
 import UIKit
 
-/// The album details screen on screen. Its content is covered by
-/// `AlbumDetailsViewModelTests`; this checks the view is wired to its model: shown from the
-/// cache, it runs the refresh and ends up with the refreshed album's hero image.
 @MainActor
 struct AlbumDetailsViewTests {
     @Test func refreshesAnAlbumServedFromTheCache() async {

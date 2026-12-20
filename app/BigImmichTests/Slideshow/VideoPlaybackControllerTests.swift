@@ -3,8 +3,6 @@ import AVFoundation
 import Foundation
 import Testing
 
-/// These run a real `AVPlayer` over a local, silent audio clip, which loads, plays, seeks and
-/// finishes like a video without needing a network.
 @MainActor
 struct VideoPlaybackControllerTests {
     private let controller = VideoPlaybackController()

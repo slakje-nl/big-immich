@@ -2,12 +2,9 @@ import Foundation
 import ImmichAPI
 import Observation
 
-/// Loads the albums grid: paints the list cached by the previous launch first, then refreshes
-/// it from the server in the background.
 @Observable
 final class AlbumsViewModel {
     private(set) var state: LoadingState<[AlbumSummary]> = .idle
-    /// The app has no Immich credentials yet; the view shows the welcome text instead.
     private(set) var notYetSetUp = false
 
     private let immichClient: ImmichClientProtocol
@@ -52,8 +49,7 @@ final class AlbumsViewModel {
         }
     }
 
-    /// Whether two lists render the same grid. `AlbumSummary` equality is by id only, so it
-    /// would miss a renamed album or a changed cover; compare what a cell actually shows.
+    /// `AlbumSummary` equality is by id only, so it would miss a renamed album or a changed cover.
     static func showsSame(_ lhs: [AlbumSummary], _ rhs: [AlbumSummary]) -> Bool {
         lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { old, new in
             old.id == new.id

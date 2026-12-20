@@ -4,8 +4,6 @@ import ImmichAPI
 import SwiftUI
 import Testing
 
-/// The options overlay opened with the up button over a photo. The rows a video adds are
-/// covered with the other video behaviour.
 @MainActor
 struct SlideshowViewModelOptionsTests {
     private func openOptions(

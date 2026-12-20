@@ -4,9 +4,6 @@ import ImmichAPI
 import SwiftUI
 import Testing
 
-/// Moving through the album: with the remote, on the interval timer, past the end of the album,
-/// over assets that fail to load, and what gets preloaded along the way.
-///
 /// Unless a test says otherwise the slideshow runs newest to oldest, which is the order the
 /// server lists an album in, so the assets are shown in the order the test declares them.
 @MainActor

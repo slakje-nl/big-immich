@@ -12,8 +12,6 @@ final class AssetImageLoader {
     private let diskCache: ImageDiskCache
     private let defaults: UserDefaults
 
-    /// `diskCache` and `defaults` (which holds the two "cache images" settings) default to the
-    /// app-wide ones.
     init(
         immichClient: ImmichClientProtocol = ImmichClient.shared,
         cacheCountLimit: Int? = nil,

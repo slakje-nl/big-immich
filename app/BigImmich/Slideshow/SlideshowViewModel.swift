@@ -64,7 +64,6 @@ final class SlideshowViewModel {
     @ObservationIgnored private var lastScrubInstant: ContinuousClock.Instant?
     private static let scrubBoundaryGrace: Duration = .seconds(1.2)
 
-    /// Injectable so tests can run with their own settings instead of the persisted ones.
     @ObservationIgnored private(set) var settings: SlideshowSettingsProtocol
 
     @ObservationIgnored let immichClient: ImmichClientProtocol
@@ -80,9 +79,7 @@ final class SlideshowViewModel {
     /// (`loadCurrentAsset` ⇄ `moveToNext`/`moveToPrevious`) checks this so a slideshow
     /// full of faulty assets doesn't keep churning — and spamming errors — after exit.
     @ObservationIgnored private var isStopped = false
-    /// The direction of the last move, so an asset that cannot be shown is skipped the same way.
     @ObservationIgnored private var isMovingBackward = false
-    /// Assets skipped in a row for being neither a photo nor a video; see `skipUnsupportedAsset`.
     @ObservationIgnored private var unsupportedAssetsInARow = 0
 
     @ObservationIgnored private let videoController = VideoPlaybackController()
@@ -542,8 +539,6 @@ final class SlideshowViewModel {
         await preloadAssets()
     }
 
-    /// Passes over an asset that is neither a photo nor a video (Immich also stores audio and
-    /// other files) in the direction the slideshow was moving, leaving a line in the log.
     private func skipUnsupportedAsset(_ slideshowAsset: SlideshowAsset) async {
         let asset = slideshowAsset.asset
         AppLog.shared.log(
@@ -1066,8 +1061,7 @@ final class SlideshowViewModel {
             if let currentAsset = try await slideshow.current() {
                 await loadCurrentAsset(slideshowAsset: currentAsset)
             } else {
-                // The albums list hides empty albums, but one can still be opened: from a
-                // Top Shelf link, or when it was emptied after the list was loaded.
+                // The albums list hides empty albums, but a Top Shelf link can still open one.
                 showInformation("this album is empty")
             }
         } catch {

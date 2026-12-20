@@ -41,16 +41,14 @@ struct ThumbnailView: View {
                     .padding(8)
             }
         }
-        // Keyed by the asset: a cell that is handed a different asset (the list behind it
-        // was refreshed) must reload instead of keeping the previous asset's image.
+        // Keyed by the asset, so a cell handed another asset by a refresh reloads.
         .task(id: assetID) {
             await loadThumbnail()
         }
         .frame(height: 150)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .focusable(true)
-        // Not spoken by VoiceOver and not visible: lets UI tests tell which asset's image a
-        // cell is showing right now (empty until one is on screen).
+        // For UI tests: which asset's image the cell is showing.
         .accessibilityIdentifier("thumbnail:\(loadedAssetID?.string ?? "")")
         .overlay(
             RoundedRectangle(cornerRadius: 8)
@@ -62,8 +60,7 @@ struct ThumbnailView: View {
     }
 
     private func loadThumbnail() async {
-        // Drop an image that belongs to another asset; keep it when the same asset is
-        // merely loaded again (the cell scrolled back into view), to avoid a flash.
+        // Keep the image when the same asset is loaded again (scrolled back), to avoid a flash.
         if loadedAssetID != assetID {
             image = nil
             loadedAssetID = nil
@@ -86,8 +83,7 @@ struct ThumbnailView: View {
                 logError(error)
             }
         }
-        // A cancelled load was superseded by one for another asset (or the cell is gone);
-        // the loading state now belongs to that newer load.
+        // A cancelled load was superseded; the loading state belongs to the newer one.
         guard !Task.isCancelled else { return }
         isLoading = false
         onLoaded()

@@ -2,8 +2,6 @@ import ImmichAPI
 import Observation
 import SwiftUI
 
-/// Loads the album details screen: paints the header and item counts cached by the previous
-/// visit first, then refreshes both (and the hero image) from the server in the background.
 @Observable
 final class AlbumDetailsViewModel {
     private(set) var album: Album?

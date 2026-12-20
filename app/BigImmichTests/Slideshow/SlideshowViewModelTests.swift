@@ -4,8 +4,6 @@ import ImmichAPI
 import SwiftUI
 import Testing
 
-/// Starting, loading and stopping the slideshow, the metadata shown for the current asset, and
-/// the messages it puts on screen.
 @MainActor
 struct SlideshowViewModelTests {
     // MARK: - Start and stop

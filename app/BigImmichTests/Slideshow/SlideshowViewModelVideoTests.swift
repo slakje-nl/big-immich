@@ -5,8 +5,6 @@ import ImmichAPI
 import SwiftUI
 import Testing
 
-/// Videos in the slideshow. They play from local, silent audio clips, which the player treats
-/// like any video, so nothing here touches a network.
 @MainActor
 struct SlideshowViewModelVideoTests {
     private let video = AlbumAsset.video()

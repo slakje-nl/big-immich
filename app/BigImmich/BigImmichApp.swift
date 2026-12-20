@@ -80,8 +80,6 @@ struct BigImmichApp: App {
             return arguments[index + 1]
         }
 
-        // The caches survive a relaunch, so a test that must start from a cold cache says so;
-        // one that checks "cached, then refreshed" relaunches without this flag.
         if arguments.contains("-uiTestResetCaches") {
             AppCaches.clear()
         }

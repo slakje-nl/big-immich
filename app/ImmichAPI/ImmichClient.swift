@@ -161,8 +161,8 @@ public class ImmichClient: ImmichClientProtocol {
         )
     }
 
-    /// The variant's path below the master playlist's folder, so that the session id is looked
-    /// for in what the server advertised and never in the master's own path.
+    /// Relative to the master playlist's folder, so the session id is never taken from the
+    /// master's own path.
     private static func path(of variantURL: URL, relativeTo masterURL: URL) -> String {
         let folder = masterURL.deletingLastPathComponent().path
         let path = variantURL.path
@@ -195,8 +195,7 @@ public class ImmichClient: ImmichClientProtocol {
             )
             assets.append(contentsOf: response.assets.items)
 
-            // Only ever move forward: a server that names the page it has just returned (or an
-            // earlier one) would otherwise be followed forever.
+            // A server that names the page it just returned would otherwise be followed forever.
             guard let next = response.assets.nextPage, let nextPage = Int(next), nextPage > page else {
                 break
             }

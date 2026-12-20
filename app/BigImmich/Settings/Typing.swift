@@ -185,7 +185,6 @@ final class SlideshowSettings: ObservableObject, SlideshowSettingsProtocol {
     @AppStorage var slideshowVideoQuality: SlideshowVideoQuality
     @AppStorage var slideshowShowVideoStats: Bool
 
-    /// `store` is where the settings are persisted; `nil` is the app's standard defaults.
     init(store: UserDefaults? = nil) {
         _slideshowInterval = AppStorage(wrappedValue: 5, "slideshowInterval", store: store)
         _slideshowDirection = AppStorage(wrappedValue: .oldestToNewest, "slideshowDirection", store: store)

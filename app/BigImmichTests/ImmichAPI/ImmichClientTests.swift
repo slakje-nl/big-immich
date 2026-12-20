@@ -33,7 +33,6 @@ struct ImmichClientTests {
         ))
     }
 
-    /// Answers the two album listings `findAlbums` requests concurrently.
     private func albumsStub(own: StubReply, shared: StubReply) -> StubRequestExecutor {
         StubRequestExecutor { request in
             request.sentQuery["shared"] == "true" ? shared : own

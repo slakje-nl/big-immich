@@ -3,8 +3,6 @@ import Foundation
 import ImmichAPI
 import Testing
 
-/// The loader is given a private disk cache and a private defaults suite (holding the two
-/// "cache images" settings), so nothing here reads or changes what the app itself uses.
 @MainActor
 final class AssetImageLoaderTests {
     private let suiteName = "test-\(UUID().uuidString)"
