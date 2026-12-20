@@ -80,6 +80,10 @@ final class SlideshowViewModel {
     /// (`loadCurrentAsset` ⇄ `moveToNext`/`moveToPrevious`) checks this so a slideshow
     /// full of faulty assets doesn't keep churning — and spamming errors — after exit.
     @ObservationIgnored private var isStopped = false
+    /// The direction of the last move, so an asset that cannot be shown is skipped the same way.
+    @ObservationIgnored private var isMovingBackward = false
+    /// Assets skipped in a row for being neither a photo nor a video; see `skipUnsupportedAsset`.
+    @ObservationIgnored private var unsupportedAssetsInARow = 0
 
     @ObservationIgnored private let videoController = VideoPlaybackController()
 
@@ -454,6 +458,11 @@ final class SlideshowViewModel {
         stopCurrentPlayer()
 
         let asset = slideshowAsset.asset
+        guard asset.assetType == .image || asset.assetType == .video else {
+            await skipUnsupportedAsset(slideshowAsset)
+            return
+        }
+        unsupportedAssetsInARow = 0
         self.slideshowAsset = slideshowAsset
 
         if previousAlbumID == nil {
@@ -531,6 +540,32 @@ final class SlideshowViewModel {
         }
 
         await preloadAssets()
+    }
+
+    /// Passes over an asset that is neither a photo nor a video (Immich also stores audio and
+    /// other files) in the direction the slideshow was moving, leaving a line in the log.
+    private func skipUnsupportedAsset(_ slideshowAsset: SlideshowAsset) async {
+        let asset = slideshowAsset.asset
+        AppLog.shared.log(
+            "skipped an asset that is neither a photo nor a video: id=\(asset.id) type=\(asset.type)",
+            level: .info,
+            source: "SlideshowView"
+        )
+
+        // A repeating album made only of such assets would be skipped through forever.
+        unsupportedAssetsInARow += 1
+        guard unsupportedAssetsInARow <= slideshowAsset.counter.total else {
+            unsupportedAssetsInARow = 0
+            isLoading = false
+            showInformation("nothing in this album can be shown")
+            return
+        }
+
+        if isMovingBackward {
+            await moveToPrevious()
+        } else {
+            await moveToNext()
+        }
     }
 
     private func preloadAssets() async {
@@ -960,6 +995,7 @@ final class SlideshowViewModel {
 
     private func moveToNext() async {
         guard !isStopped, let slideshow else { return }
+        isMovingBackward = false
 
         var next: SlideshowAsset?
         do {
@@ -988,6 +1024,7 @@ final class SlideshowViewModel {
 
     private func moveToPrevious() async {
         guard !isStopped, let slideshow else { return }
+        isMovingBackward = true
 
         var previous: SlideshowAsset?
         do {
@@ -1028,6 +1065,10 @@ final class SlideshowViewModel {
 
             if let currentAsset = try await slideshow.current() {
                 await loadCurrentAsset(slideshowAsset: currentAsset)
+            } else {
+                // The albums list hides empty albums, but one can still be opened: from a
+                // Top Shelf link, or when it was emptied after the list was loaded.
+                showInformation("this album is empty")
             }
         } catch {
             showError(error.localizedDescription)

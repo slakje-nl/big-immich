@@ -58,7 +58,7 @@ struct SlideshowViewModelTests {
         #expect(slideshow.currentAssetID == photos[0].id)
     }
 
-    @Test func anAlbumWithoutAssetsShowsNothing() async {
+    @Test func anAlbumWithoutAssetsSaysItIsEmpty() async {
         let slideshow = SlideshowHarness(assets: [])
         let viewModel = slideshow.viewModel
 
@@ -68,6 +68,7 @@ struct SlideshowViewModelTests {
         #expect(viewModel.currentImage == nil)
         #expect(!viewModel.isLoading)
         #expect(viewModel.errors.isEmpty)
+        #expect(viewModel.informations == ["this album is empty"])
     }
 
     @Test func settingsAreMirroredForTheOptionsOverlayOnStart() async {

@@ -308,6 +308,73 @@ struct SlideshowViewModelNavigationTests {
         #expect(viewModel.informations == [Self.firstAssetNotice])
     }
 
+    // MARK: - Assets that are neither a photo nor a video
+
+    private static func unsupported(_ name: String) -> AlbumAsset {
+        AlbumAsset(
+            id: AssetID(rawValue: uniqueID(name)),
+            type: "AUDIO",
+            durationMilliseconds: nil,
+            exifInfo: .empty
+        )
+    }
+
+    @Test func anAssetThatIsNeitherPhotoNorVideoIsSkippedAndLogged() async {
+        let photos = AlbumAsset.photos(2)
+        let recording = Self.unsupported("recording")
+        let slideshow = SlideshowHarness(assets: [photos[0], recording, photos[1]])
+        let viewModel = slideshow.viewModel
+        await viewModel.start()
+
+        await viewModel.handleMoveCommand(.left)
+
+        #expect(slideshow.currentAssetID == photos[1].id)
+        #expect(viewModel.currentImage != nil)
+        // Nothing on screen about it: it is not an error the viewer can do anything about.
+        #expect(viewModel.errors.isEmpty)
+        let logged = await waitUntil {
+            AppLog.shared.entries.contains { $0.message.contains(recording.id.string) && $0.level == .info }
+        }
+        #expect(logged)
+    }
+
+    @Test func goingBackSkipsSuchAnAssetBackwards() async {
+        let photos = AlbumAsset.photos(2)
+        let slideshow = SlideshowHarness(
+            assets: [photos[0], Self.unsupported("recording"), photos[1]],
+            startAt: photos[1].id
+        )
+        await slideshow.viewModel.start()
+
+        await slideshow.viewModel.handleMoveCommand(.right)
+
+        #expect(slideshow.currentAssetID == photos[0].id)
+    }
+
+    @Test func aFirstAssetThatIsNeitherPhotoNorVideoIsSkippedToo() async {
+        let photo = AlbumAsset.photo("photo", exifInfo: .empty)
+        let slideshow = SlideshowHarness(assets: [Self.unsupported("recording"), photo])
+
+        await slideshow.viewModel.start()
+
+        #expect(slideshow.currentAssetID == photo.id)
+        #expect(!slideshow.viewModel.isLoading)
+    }
+
+    @Test func anAlbumWithNothingThatCanBeShownSaysSoInsteadOfSkippingForever() async {
+        let slideshow = SlideshowHarness(
+            assets: [Self.unsupported("one"), Self.unsupported("two")],
+            settings: .slideshow(onceEnded: .startAgain)
+        )
+        let viewModel = slideshow.viewModel
+
+        await viewModel.start()
+
+        #expect(viewModel.currentImage == nil)
+        #expect(!viewModel.isLoading)
+        #expect(viewModel.informations == ["nothing in this album can be shown"])
+    }
+
     // MARK: - Interval timer
 
     @Test func assetsAdvanceOnTheirOwnUntilTheEndOfTheAlbum() async {
