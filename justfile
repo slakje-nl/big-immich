@@ -2,7 +2,8 @@
 
 project := "app/BigImmich.xcodeproj"
 scheme := "Big Immich"
-destination := "platform=tvOS Simulator,name=Apple TV 4K (3rd generation)"
+# An Apple TV simulator that is installed here; override with `just destination="…" <recipe>`.
+destination := `python3 test/pick_simulator.py`
 test_result := "build/test.xcresult"
 
 # Point at real Xcode without needing `sudo xcode-select`. Override by exporting
