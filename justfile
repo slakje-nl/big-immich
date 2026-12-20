@@ -29,12 +29,15 @@ build-release:
 # Run the standard test suite (unit + launch UI test) on the tvOS simulator.
 # The end-to-end UI tests are excluded; they need the mock server (see `just e2e`
 # and `just e2e-snapshots`). Coverage is recorded for `just coverage-check`.
+# Not on parallel simulator clones: on a slow machine those stretch a test from
+# milliseconds to half a minute, long enough for the app's own timers to fire.
 test:
     rm -rf "{{test_result}}"
     xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
         -skip-testing:BigImmichUITests/SlideshowJourneyUITests \
         -skip-testing:BigImmichUITests/BrowsingUITests \
         -skip-testing:BigImmichUITests/SettingsUITests \
+        -parallel-testing-enabled NO \
         -destination "{{destination}}" -enableCodeCoverage YES \
         -resultBundlePath "{{test_result}}" CODE_SIGNING_ALLOWED=NO
 
@@ -46,7 +49,7 @@ coverage-check:
 # Run only the fast logic unit tests.
 test-unit:
     xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
-        -only-testing:BigImmichTests \
+        -only-testing:BigImmichTests -parallel-testing-enabled NO \
         -destination "{{destination}}" CODE_SIGNING_ALLOWED=NO
 
 # Run the unit tests with code coverage and print a per-file report. Informational
@@ -56,7 +59,7 @@ coverage:
     set -euo pipefail
     out="$(mktemp -d)/coverage.xcresult"
     xcodebuild test -project "{{project}}" -scheme "{{scheme}}" \
-        -only-testing:BigImmichTests \
+        -only-testing:BigImmichTests -parallel-testing-enabled NO \
         -destination "{{destination}}" -enableCodeCoverage YES \
         -resultBundlePath "$out" CODE_SIGNING_ALLOWED=NO
     xcrun xccov view --report "$out"
