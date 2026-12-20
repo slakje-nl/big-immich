@@ -155,10 +155,8 @@ public class KeychainHelper {
         }
 
         // temporary migration to a keychain with access group
-        if withAccessGroup, let oldValue = load(forKey: key, withAccessGroup: false) {
-            if save(oldValue, forKey: key) {
-                return oldValue
-            }
+        if withAccessGroup, let oldValue = load(forKey: key, withAccessGroup: false), save(oldValue, forKey: key) {
+            return oldValue
         }
 
         return nil

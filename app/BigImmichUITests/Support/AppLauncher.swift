@@ -220,9 +220,9 @@ struct GridCell: Equatable, CustomStringConvertible {
     }
 }
 
+@MainActor
 extension XCUIApplication {
     /// Read from a single snapshot, so the cells describe the same moment.
-    @MainActor
     func gridCells() -> [GridCell] {
         guard let root = try? snapshot() else { return [] }
         var all: [XCUIElementSnapshot] = []
@@ -264,8 +264,8 @@ extension XCUIApplication {
     }
 }
 
+@MainActor
 extension XCTestCase {
-    @MainActor
     func attachScreenshot(of app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

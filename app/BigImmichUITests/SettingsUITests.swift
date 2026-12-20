@@ -191,6 +191,6 @@ final class SettingsUITests: XCTestCase {
     private func detailPaneHasFocus(in app: XCUIApplication) -> Bool {
         let focused = NSPredicate(format: "hasFocus == true")
         return [app.buttons, app.textFields, app.secureTextFields]
-            .contains { $0.matching(focused).count > 0 }
+            .contains { $0.matching(focused).firstMatch.exists }
     }
 }

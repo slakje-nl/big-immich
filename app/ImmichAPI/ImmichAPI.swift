@@ -156,19 +156,15 @@ class ImmichAPIClient {
     private func getErrorMessage(error: DecodingError) -> String {
         switch error {
         case let .typeMismatch(type, context):
-            return
-                "Type mismatch for type \(type), codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
+            "Type mismatch for type \(type), codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
         case let .valueNotFound(type, context):
-            return
-                "Value not found for type \(type), codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
+            "Value not found for type \(type), codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
         case let .keyNotFound(key, context):
-            return
-                "Key '\(key.stringValue)' not found, codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
+            "Key '\(key.stringValue)' not found, codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
         case let .dataCorrupted(context):
-            return
-                "Data corrupted, codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
+            "Data corrupted, codingPath: \(context.codingPath), debugDescription: \(context.debugDescription)"
         @unknown default:
-            return "Unknown decoding error: \(error)"
+            "Unknown decoding error: \(error)"
         }
     }
 
