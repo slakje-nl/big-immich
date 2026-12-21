@@ -1,6 +1,7 @@
 import KeychainHelper
 import Sentry
 import SwiftUI
+import TVServices
 
 func logError(
     _ error: Error,
@@ -29,6 +30,8 @@ func logError(
 struct BigImmichApp: App {
     @AppStorage("sentryEnabled") private var sentryEnabled: Bool = false
     @AppStorage("sentryDSN") private var sentryDSN: String = ""
+    @AppStorage("slideshowInterval") private var slideshowInterval: Int = 5
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         Self.applyUITestConfiguration()
@@ -55,6 +58,19 @@ struct BigImmichApp: App {
         WindowGroup {
             ContentView()
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                shareSlideshowIntervalWithTopShelf()
+            }
+        }
+    }
+
+    /// The Home Screen shows how long each album's slideshow runs, which depends on the
+    /// interval. Done on the way out: that is when the Home Screen comes into view.
+    private func shareSlideshowIntervalWithTopShelf() {
+        guard KeychainHelper.loadSlideshowInterval() != slideshowInterval else { return }
+        _ = KeychainHelper.saveSlideshowInterval(slideshowInterval)
+        TVTopShelfContentProvider.topShelfContentDidChange()
     }
 
     /// Seeds or clears Immich credentials (and, with `-uiTestResetCaches`, empties the

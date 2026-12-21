@@ -2,12 +2,14 @@ import Combine
 import ImmichAPI
 import KeychainHelper
 import SwiftUI
+import TVServices
 
 /// The left-sidebar categories. Moving focus onto one swaps the detail pane.
 enum SettingsCategory: String, CaseIterable, Identifiable {
     case connection
     case slideshow
     case controls
+    case homeScreen
     case performance
     case diagnostics
     case about
@@ -21,6 +23,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .connection: "Connection"
         case .slideshow: "Slideshow"
         case .controls: "Controls"
+        case .homeScreen: "Home Screen"
         case .performance: "Performance"
         case .diagnostics: "Diagnostics"
         case .about: "About"
@@ -32,6 +35,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .connection: "link"
         case .slideshow: "photo.on.rectangle"
         case .controls: "av.remote"
+        case .homeScreen: "tv"
         case .performance: "speedometer"
         case .diagnostics: "ladybug"
         case .about: "info.circle"
@@ -88,6 +92,8 @@ struct SettingsView: View {
     @State private var immichAuthAPIKey: String = ""
     @State private var immichAuthEmail: String = ""
     @State private var immichAuthPassword: String = ""
+    @State private var topShelfStyle: TopShelfStyle = .fullScreen
+    @State private var topShelfAlbumSelection: TopShelfAlbumSelection = .newest
 
     // slideshow settings
     @AppStorage("slideshowInterval") private var slideshowInterval: Int = 5
@@ -264,6 +270,7 @@ struct SettingsView: View {
                 case .connection: connectionDetail
                 case .slideshow: slideshowDetail
                 case .controls: controlsDetail
+                case .homeScreen: homeScreenDetail
                 case .performance: performanceDetail
                 case .diagnostics: diagnosticsDetail
                 case .about: aboutDetail
@@ -426,6 +433,46 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Home Screen
+
+    private var homeScreenDetail: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            sectionHeader("Albums")
+            card {
+                pickerRow(
+                    "Show albums as",
+                    subtitle: "What Apple TV shows at the top of the Home Screen while Big Immich is "
+                        + "selected in the top row of apps.",
+                    value: $topShelfStyle,
+                    options: [
+                        ("full screen", .fullScreen),
+                        ("row", .albumRow)
+                    ],
+                    first: true,
+                    onChange: saveHomeScreenSettings
+                )
+                pickerRow(
+                    "Which albums",
+                    value: $topShelfAlbumSelection,
+                    options: [
+                        ("newest", .newest),
+                        ("random", .random)
+                    ],
+                    onChange: saveHomeScreenSettings
+                )
+            }
+            footnote("Changes can take a minute to show on the Home Screen.")
+        }
+    }
+
+    /// Also asks tvOS to rebuild the Top Shelf, so the change shows on the next visit to the
+    /// Home Screen.
+    private func saveHomeScreenSettings() {
+        _ = KeychainHelper.saveTopShelfStyle(topShelfStyle)
+        _ = KeychainHelper.saveTopShelfAlbumSelection(topShelfAlbumSelection)
+        TVTopShelfContentProvider.topShelfContentDidChange()
     }
 
     // MARK: - Controls
@@ -788,6 +835,8 @@ struct SettingsView: View {
         immichAuthAPIKey = KeychainHelper.loadImmichAPIKey() ?? ""
         immichAuthEmail = KeychainHelper.loadImmichAuthEmail() ?? ""
         immichAuthPassword = KeychainHelper.loadImmichAuthPassword() ?? ""
+        topShelfStyle = KeychainHelper.loadTopShelfStyle()
+        topShelfAlbumSelection = KeychainHelper.loadTopShelfAlbumSelection()
 
         refreshImageCacheSize()
         validateConfig()
