@@ -4,13 +4,14 @@ import ImmichAPI
 struct TopShelfAlbumLink: Equatable {
     let albumID: AlbumID
     let albumName: AlbumName
+    var action: TopShelfAlbumURL.Action = .details
 }
 
 func parseTopShelfAlbumLink(_ url: URL) -> TopShelfAlbumLink? {
     guard url.scheme == TopShelfAlbumURL.scheme, url.host == TopShelfAlbumURL.host else { return nil }
 
     let pathComponents = url.pathComponents.filter { $0 != "/" }
-    guard pathComponents.first == TopShelfAlbumURL.pathComponent else { return nil }
+    guard let action = pathComponents.first.flatMap(TopShelfAlbumURL.Action.init(rawValue:)) else { return nil }
 
     let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     guard let id = queryItems.first(where: { $0.name == TopShelfAlbumURL.albumIDParameter })?.value,
@@ -19,6 +20,7 @@ func parseTopShelfAlbumLink(_ url: URL) -> TopShelfAlbumLink? {
 
     return TopShelfAlbumLink(
         albumID: AlbumID(rawValue: id),
-        albumName: AlbumName(rawValue: name)
+        albumName: AlbumName(rawValue: name),
+        action: action
     )
 }

@@ -174,6 +174,31 @@ struct AppRouterTests {
         #expect(router.albumDetailsInitialFocus == .slideshow)
     }
 
+    @Test func aTopShelfPlayLinkStartsThatAlbumsSlideshow() throws {
+        let url = try #require(URL(string: "bigimmich://album/slideshow?albumID=abc&albumName=Trip"))
+
+        router.openTopShelfLink(url)
+
+        #expect(router.isShowingSlideshow)
+        #expect(router.albumID == AlbumID(rawValue: "abc"))
+        #expect(router.albumName == AlbumName(rawValue: "Trip"))
+        #expect(router.assetID == nil)
+        // The details are underneath for when the slideshow is left another way.
+        #expect(router.selectedTab == .albumDetails)
+    }
+
+    @Test func aTopShelfDetailsLinkLeavesARunningSlideshow() throws {
+        router.selectAlbum(albumID, albumName)
+        router.startSlideshow(assetID: assetID)
+        let url = try #require(URL(string: "bigimmich://album/details?albumID=abc&albumName=Trip"))
+
+        router.openTopShelfLink(url)
+
+        #expect(!router.isShowingSlideshow)
+        #expect(router.selectedTab == .albumDetails)
+        #expect(router.albumID == AlbumID(rawValue: "abc"))
+    }
+
     @Test func anUnknownLinkChangesNothing() throws {
         router.selectAlbum(albumID, albumName)
         let url = try #require(URL(string: "bigimmich://asset/details?albumID=abc&albumName=x"))

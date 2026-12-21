@@ -30,6 +30,9 @@ struct ContentView: View {
                         )
                     }
                 )
+                // A slideshow link from the Top Shelf can name another album while one is
+                // already playing; tie the slideshow to the album it was started for.
+                .id(albumID)
                 .zIndex(50)
             } else if router.selectedTab == .settings {
                 // Settings is its own full-page destination — no top menu. It handles its own
