@@ -8,14 +8,14 @@ struct SettingsCategoryTests {
     @Test func categoriesAreListedInSidebarOrder() {
         #expect(
             SettingsCategory.allCases
-                == [.connection, .slideshow, .controls, .performance, .diagnostics, .about]
+                == [.connection, .slideshow, .controls, .homeScreen, .performance, .diagnostics, .about]
         )
     }
 
     @Test func everyCategoryHasItsTitle() {
         #expect(
             SettingsCategory.allCases.map(\.title)
-                == ["Connection", "Slideshow", "Controls", "Performance", "Diagnostics", "About"]
+                == ["Connection", "Slideshow", "Controls", "Home Screen", "Performance", "Diagnostics", "About"]
         )
     }
 

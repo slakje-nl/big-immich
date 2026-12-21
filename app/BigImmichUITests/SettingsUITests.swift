@@ -94,6 +94,7 @@ final class SettingsUITests: XCTestCase {
         let pagesBelow = [
             "Direction", // Slideshow
             "Play / pause", // Controls
+            "Show albums as", // Home Screen
             "Cache size", // Performance
             "Recent errors captured on this device", // Diagnostics
             "Project website" // About

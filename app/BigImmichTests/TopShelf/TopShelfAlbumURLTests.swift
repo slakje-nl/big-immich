@@ -15,6 +15,27 @@ struct TopShelfAlbumURLTests {
         #expect(url.absoluteString == "bigimmich://album/details?albumID=abc&albumName=Trip")
     }
 
+    @Test func buildsTheSlideshowLink() throws {
+        let url = try #require(TopShelfAlbumURL.make(
+            albumID: AlbumID(rawValue: "abc"),
+            albumName: AlbumName(rawValue: "Trip"),
+            action: .slideshow
+        ))
+
+        #expect(url.absoluteString == "bigimmich://album/slideshow?albumID=abc&albumName=Trip")
+    }
+
+    @Test(arguments: TopShelfAlbumURL.Action.allCases)
+    func theAppReadsBackWhatTheLinkShouldDo(action: TopShelfAlbumURL.Action) throws {
+        let url = try #require(TopShelfAlbumURL.make(
+            albumID: AlbumID(rawValue: "abc"),
+            albumName: AlbumName(rawValue: "Trip"),
+            action: action
+        ))
+
+        #expect(parseTopShelfAlbumLink(url)?.action == action)
+    }
+
     @Test(arguments: [
         "Trip",
         "Summer in Italy",

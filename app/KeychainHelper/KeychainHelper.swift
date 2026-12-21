@@ -17,6 +17,24 @@ public enum ImmichAPIAuthMethod: String, CaseIterable, Identifiable {
     }
 }
 
+public enum TopShelfStyle: String, CaseIterable, Identifiable, Sendable {
+    case albumRow
+    case fullScreen
+
+    public var id: String {
+        rawValue
+    }
+}
+
+public enum TopShelfAlbumSelection: String, CaseIterable, Identifiable, Sendable {
+    case newest
+    case random
+
+    public var id: String {
+        rawValue
+    }
+}
+
 public class KeychainHelper {
     /// Process-lifetime credential store used by UI tests. The unsigned test
     /// build has no keychain-access-group entitlement, so keychain writes are
@@ -42,6 +60,34 @@ public class KeychainHelper {
         } else {
             nil
         }
+    }
+
+    /// Not a secret: the shared keychain group is the one store both the app and the Top
+    /// Shelf extension can reach.
+    public static func saveTopShelfStyle(_ style: TopShelfStyle) -> Bool {
+        save(style.rawValue, forKey: "topShelfStyle")
+    }
+
+    public static func loadTopShelfStyle() -> TopShelfStyle {
+        load(forKey: "topShelfStyle").flatMap(TopShelfStyle.init(rawValue:)) ?? .fullScreen
+    }
+
+    /// A copy of the app's slideshow interval setting, which lives in defaults the Top Shelf
+    /// extension cannot read.
+    public static func saveSlideshowInterval(_ seconds: Int) -> Bool {
+        save(String(seconds), forKey: "slideshowInterval")
+    }
+
+    public static func loadSlideshowInterval() -> Int {
+        load(forKey: "slideshowInterval").flatMap(Int.init) ?? 5
+    }
+
+    public static func saveTopShelfAlbumSelection(_ selection: TopShelfAlbumSelection) -> Bool {
+        save(selection.rawValue, forKey: "topShelfAlbumSelection")
+    }
+
+    public static func loadTopShelfAlbumSelection() -> TopShelfAlbumSelection {
+        load(forKey: "topShelfAlbumSelection").flatMap(TopShelfAlbumSelection.init(rawValue:)) ?? .newest
     }
 
     public static func saveImmichURL(url: String) -> Bool {

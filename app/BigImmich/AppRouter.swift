@@ -81,6 +81,9 @@ final class AppRouter: ObservableObject {
         assetID = nil
         albumDetailsInitialFocus = .slideshow
         selectedTab = .albumDetails
+        // "Play" on the Top Shelf goes straight into the slideshow; the details stay underneath
+        // for when it is left.
+        isShowingSlideshow = link.action == .slideshow
     }
 
     private func clearSelection() {
